@@ -3,7 +3,8 @@
 ARG BUILD_FROM
 FROM python:3.12-slim-bookworm
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Europe/Zurich PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Europe/Zurich PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    IV_DATA_DIR=/data
 
 # WeasyPrint (Pango, Schrift DejaVu wie in den PDF-Vorlagen), tini, Tailscale (Paketquelle von Tailscale),
 # rclone (aktuelle Version, Proton-Drive-Backend erst ab 1.64; Debian liefert 1.60)
