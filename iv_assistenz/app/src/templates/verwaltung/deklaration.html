@@ -1,0 +1,27 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}Jahresdeklaration {{ ansicht.year|stringformat:"d" }}{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:auswertungen' insured_person.id ansicht.year %}">‹ Auswertungen {{ ansicht.year|stringformat:"d" }}</a></p>
+<div class="navi" style="display:flex;align-items:center;gap:1rem">
+  <a class="knopf hell" aria-label="vorheriges Jahr" href="{% url 'verwaltung:deklaration' insured_person.id ansicht.previous %}">‹</a>
+  <h2 style="margin:0">Jahresdeklaration {{ ansicht.year|stringformat:"d" }}</h2>
+  <a class="knopf hell" aria-label="nächstes Jahr" href="{% url 'verwaltung:deklaration' insured_person.id ansicht.next %}">›</a>
+</div>
+<p class="klein">Lohnsummen pro Person für Ausgleichskasse, Unfall- und Taggeldversicherer und Vorsorgeeinrichtung sowie
+Jahresabgleich Akonto – effektiv, aus den freigegebenen Monaten (jeweils die neueste Version). Die Lohnsumme einer
+Beitragsart ist der Bruttolohn der Monate, in denen sie gerechnet wird. Effektiv = AN-Abzug + AG-Anteil;
+Differenz = Akonto − effektiv, positiv = zu viel Akonto bezahlt.</p>
+{% if ansicht.not_approved %}<div class="karte"><strong>Noch nicht freigegeben:</strong> {{ ansicht.not_approved|join:", " }}.
+Diese Monate fehlen in den Lohnsummen.</div>{% endif %}
+{% if ansicht.recipients %}
+{% include "verwaltung/_deklaration_tabellen.html" %}
+<p class="aktionen"><a class="knopf" href="{% url 'verwaltung:deklaration_pdf' insured_person.id ansicht.year %}">PDF</a></p>
+{% else %}<p>Im Jahr {{ ansicht.year|stringformat:"d" }} ist noch kein Monat freigegeben.</p>{% endif %}
+<style>
+  .breit { overflow-x:auto; }
+  table.kompakt th, table.kompakt td { padding:.3rem .35rem; font-size:.85rem; white-space:nowrap; }
+  .empfaenger { margin-bottom:1.5rem; }
+  .anleitung { border:1px solid #ccc; border-radius:.4rem; padding:.6rem .9rem; margin:1rem 0; }
+  .anleitung ol { margin:.4rem 0 0; padding-left:1.2rem; }
+</style>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}Assistenz{% endblock %}
+{% block seite %}
+<h2 style="margin-top:0">Anstellungen</h2>
+{% if employments %}
+<table>
+<tr><th>Assistenzperson</th><th>Nachtwache</th><th>Status</th></tr>
+{% for a in employments %}<tr>
+  <td><a href="{% url 'verwaltung:anstellung' insured_person.id a.id %}">{{ a.full_name }}</a></td>
+  <td>{% if a.night_shifts %}ja{% else %}nein{% endif %}</td>
+  <td>{% if a.active and a.assistant_active %}aktiv{% else %}<span class="klein">inaktiv</span>{% endif %}</td>
+</tr>{% endfor %}
+</table>
+{% else %}<p>Noch keine Anstellungen.</p>{% endif %}
+<p class="aktionen">
+  <a class="knopf hell" href="{% url 'verwaltung:assistenzperson_neu' insured_person.id %}">Neue Assistenzperson erfassen</a>
+  {% if kann_anstellen %}<a class="knopf hell" href="{% url 'verwaltung:anstellen' insured_person.id %}">Bestehende Person anstellen</a>{% endif %}
+</p>
+
+{% if aktive %}
+<h2>Monate</h2>
+<table>
+<tr><th>Monat</th>{% for a in aktive %}<th>{{ a.full_name }}</th>{% endfor %}</tr>
+{% for z in zeilen %}<tr><td>{{ z.label }}</td>
+{% for c in z.cells %}<td><a href="{% url 'verwaltung:monat' insured_person.id c.employment.id c.year c.month %}">
+{% if c.summary %}<span class="status {{ c.summary.status }}">{{ c.summary.status_label }}</span> {{ c.summary.hours|zahl }} h / {{ c.summary.nights }} N{% else %}<span class="klein">–</span>{% endif %}
+</a></td>{% endfor %}</tr>{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

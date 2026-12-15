@@ -1,0 +1,109 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}Auswertungen {{ ansicht.year|stringformat:"d" }}{% endblock %}
+{% block seite %}
+<div class="navi" style="display:flex;align-items:center;gap:1rem">
+  <a class="knopf hell" aria-label="vorheriges Jahr" href="{% url 'verwaltung:auswertungen' insured_person.id ansicht.previous %}">‹</a>
+  <h2 style="margin:0">Auswertungen {{ ansicht.year|stringformat:"d" }}</h2>
+  <a class="knopf hell" aria-label="nächstes Jahr" href="{% url 'verwaltung:auswertungen' insured_person.id ansicht.next %}">›</a>
+</div>
+<p class="klein">Grundlage sind nur freigegebene Monate (jeweils die neueste Version im Archiv).</p>
+<p><a class="knopf hell" href="{% url 'verwaltung:deklaration' insured_person.id ansicht.year %}">Jahresdeklaration {{ ansicht.year|stringformat:"d" }}</a>
+  <span class="klein">Lohnsummen für Ausgleichskasse, Versicherer und Vorsorgeeinrichtung, Jahresabgleich Akonto</span></p>
+{% if ansicht.employments %}<p><a class="knopf hell" href="{% url 'verwaltung:elohnausweis_xml' insured_person.id ansicht.year %}">Lohnausweise {{ ansicht.year|stringformat:"d" }} als XML für eLohnausweis SSK</a>
+  <span class="klein">Datei in elohnausweis-ssk.ch hochladen, prüfen und dort die Lohnausweise erstellen. Telefon und Kontaktperson dort ergänzen.</span></p>{% endif %}
+
+<h2 id="iv">IV-Rechnungen (Assistenzbeitrag)</h2>
+{% if ansicht.invoices.rows %}
+<div class="breit">
+<table>
+<thead><tr><th>Monat</th><th class="zahl">aus Abrechnungen</th><th>eingereicht am</th><th class="zahl">Betrag eingereicht</th>
+  <th>erhalten am</th><th class="zahl">Betrag erhalten</th><th class="zahl">Differenz</th><th></th></tr></thead>
+<tbody>
+{% for r in ansicht.invoices.rows %}<tr>
+  <td><a href="{% url 'verwaltung:iv_formular' insured_person.id r.year r.month %}" title="Werte fürs Formular 318.536 und Belege">{{ r.month|stringformat:"02d" }}/{{ r.year|stringformat:"d" }}</a></td>
+  <td class="zahl">{% if r.suggested is not None %}{{ r.suggested|chf }}{% if r.approved > 1 %} <span class="klein">({{ r.approved }})</span>{% endif %}{% else %}<span class="klein">nicht freigegeben</span>{% endif %}</td>
+  <td>{{ r.submitted_on|date:"d.m.Y" }}</td>
+  <td class="zahl">{% if r.submitted_amount is not None %}{{ r.submitted_amount|chf }}{% if r.deviates_from_suggestion %} <span class="abw" title="weicht von den freigegebenen Abrechnungen ab">⚠</span>{% endif %}{% endif %}</td>
+  <td>{{ r.received_on|date:"d.m.Y" }}</td>
+  <td class="zahl">{% if r.received_amount is not None %}{{ r.received_amount|chf }}{% endif %}</td>
+  <td class="zahl">{% if r.difference is not None %}{{ r.difference|chf }}{% endif %}</td>
+  <td><a href="{% url 'verwaltung:iv_rechnung' insured_person.id r.year r.month %}">{% if r.status == "open" %}erfassen{% else %}ändern{% endif %}</a>{% if r.remark %} <span class="klein" title="{{ r.remark }}">✎</span>{% endif %}</td>
+</tr>{% endfor %}
+</tbody>
+<tfoot><tr><th>Total</th><th class="zahl">{{ ansicht.invoices.suggested|chf }}</th><th></th><th class="zahl">{{ ansicht.invoices.submitted|chf }}</th>
+  <th></th><th class="zahl">{{ ansicht.invoices.received|chf }}</th><th class="zahl">{{ ansicht.invoices.difference|chf }}</th><th></th></tr></tfoot>
+</table>
+</div>
+<p class="klein">Monat antippen = Werte fürs Formular 318.536 und Belegpaket. «Aus Abrechnungen» = Total wie im Formular
+(Stunden summiert × Ansatz). Differenz = erhalten − eingereicht, sobald beide Beträge erfasst sind. ⚠ = eingereichter Betrag weicht von den freigegebenen Abrechnungen ab.</p>
+{% else %}<p>Keine Monate in diesem Jahr.</p>{% endif %}
+
+{% for e in ansicht.employments %}{% with f=e.figures %}
+<h2>{{ e.name }}</h2>
+<h3>Monatsübersicht</h3>
+<div class="breit">
+<table class="kompakt">
+<thead><tr><th>Monat</th><th class="zahl">Brutto</th><th class="zahl">Netto</th><th class="zahl">Ausgezahlt</th>
+  <th class="zahl">AHV/IV/EO</th><th class="zahl">ALV</th><th class="zahl">KTV</th><th class="zahl">NBU</th><th class="zahl">BV</th>
+  <th class="zahl">AN-Abzüge</th><th class="zahl"><abbr title="Stunden, Nachtwache = 8 Stunden">Stunden</abbr></th>
+  <th class="zahl">Akonto</th><th class="zahl">AG effektiv</th><th class="zahl"><abbr title="Akonto − AG effektiv − AN-Abzüge; positiv = zu viel Akonto. Nur zur Information, massgebend ist der Jahresabgleich in der Jahresdeklaration.">Akonto-Diff.</abbr></th></tr></thead>
+<tbody>
+{% for m in f.months %}<tr>
+  <td><a href="{% url 'verwaltung:monat' insured_person.id e.employment_id m.year m.month %}">{{ m.month|stringformat:"02d" }}/{{ m.year|stringformat:"d" }}</a>{% if m.version > 1 %} <span class="klein">v{{ m.version }}</span>{% endif %}</td>
+  <td class="zahl">{{ m.gross|chf }}</td><td class="zahl">{{ m.net|chf }}</td><td class="zahl">{{ m.payout|chf }}</td>
+  <td class="zahl">{{ m.deductions.oasi_di_eo|chf }}</td><td class="zahl">{{ m.deductions.ui|chf }}</td>
+  <td class="zahl">{{ m.deductions.daily_allowance|chf }}</td><td class="zahl">{{ m.deductions.noa|chf }}</td>
+  <td class="zahl">{{ m.deductions.occupational_pension|chf }}</td><td class="zahl">{{ m.total_deductions|chf }}</td>
+  <td class="zahl">{{ m.hours_with_night_shifts|zahl }}</td>
+  <td class="zahl">{{ m.provisional|chf }}</td><td class="zahl">{{ m.employer|chf }}</td><td class="zahl">{{ m.provisional_difference|chf }}</td>
+</tr>{% endfor %}
+</tbody>
+{% with m=f.total %}<tfoot><tr><th>Total</th>
+  <th class="zahl">{{ m.gross|chf }}</th><th class="zahl">{{ m.net|chf }}</th><th class="zahl">{{ m.payout|chf }}</th>
+  <th class="zahl">{{ m.deductions.oasi_di_eo|chf }}</th><th class="zahl">{{ m.deductions.ui|chf }}</th>
+  <th class="zahl">{{ m.deductions.daily_allowance|chf }}</th><th class="zahl">{{ m.deductions.noa|chf }}</th>
+  <th class="zahl">{{ m.deductions.occupational_pension|chf }}</th><th class="zahl">{{ m.total_deductions|chf }}</th>
+  <th class="zahl">{{ m.hours_with_night_shifts|zahl }}</th>
+  <th class="zahl">{{ m.provisional|chf }}</th><th class="zahl">{{ m.employer|chf }}</th><th class="zahl">{{ m.provisional_difference|chf }}</th>
+</tr></tfoot>{% endwith %}
+</table>
+</div>
+
+<div class="zweispaltig">
+<div>
+<h3>Lohnausweis {{ ansicht.year|stringformat:"d" }}</h3>
+{% include "verwaltung/_lohnausweis_ziffern.html" with c=f.certificate jahr=ansicht.year %}
+<p class="klein">Zum Übertragen ins Formular 11, ganze Franken. Ziffer 11 = Ziffer 8 − 9 − 10.1. Ziffern 2–7, 12–14
+bleiben leer; Zeitraum = freigegebene Monate mit Lohn (prüfen, falls die Anstellung früher begann).
+Brutto ungerundet: {{ f.certificate.gross|chf }}.</p>
+<p><a class="knopf hell" href="{% url 'verwaltung:lohnausweis_pdf' insured_person.id ansicht.year e.employment_id %}">Lohnausweis-Werte als PDF</a></p>
+</div>
+<div>
+<h3>Statistik</h3>
+{% with s=f.statistics %}
+<table>
+  <tr><td>Durchschnittlicher Lohn <span class="klein">({{ s.months }} Monate)</span></td><td class="zahl">{{ s.average|chf }}</td></tr>
+  <tr><td>Maximaler Lohn</td><td class="zahl">{{ s.maximum|chf }}</td></tr>
+  <tr><td>Differenz Maximum/Durchschnitt</td><td class="zahl">{{ s.difference|chf }}</td></tr>
+  <tr><td>Jahreslohn hochgerechnet (Durchschnitt × 12)</td><td class="zahl">{{ s.projected_from_average|chf }}</td></tr>
+  <tr><td>Jahreslohn hochgerechnet (Maximum × 12)</td><td class="zahl">{{ s.projected_from_maximum|chf }}</td></tr>
+  <tr><td>Akonto-Jahreslohn (letzte Abrechnung)</td><td class="zahl">{% if s.provisional_annual_wage is not None %}{{ s.provisional_annual_wage|chf }}{% else %}<span class="klein">keiner</span>{% endif %}</td></tr>
+</table>
+{% endwith %}
+<p class="klein">Basis für die Akonto-Deklaration bei Ausgleichskasse und Versicherungen.</p>
+</div>
+</div>
+{% endwith %}{% empty %}
+<h2>Löhne</h2>
+<p>Im Jahr {{ ansicht.year|stringformat:"d" }} ist noch kein Monat freigegeben.</p>
+{% endfor %}
+<style>
+  .breit { overflow-x:auto; }
+  table.kompakt th, table.kompakt td { padding:.3rem .35rem; font-size:.85rem; white-space:nowrap; }
+  .zweispaltig { display:grid; gap:1rem; }
+  .abw { color:var(--rot); }
+  table.ziffern td:first-child, table.ziffern th:first-child { width:2.5rem; color:#555; }
+  table.ziffern tr.summe th { border-top:2px solid currentColor; }
+  @media (min-width: 900px) { .zweispaltig { grid-template-columns:1fr 1fr; } }
+</style>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Anmelden</h1>
+<div class="karte">
+  <p>Geben Sie Ihre E-Mail-Adresse ein. Sie erhalten einen Link, mit dem Sie sich ohne Passwort anmelden.</p>
+  <form method="post">{% csrf_token %}
+    {{ form.email.label_tag }} {{ form.email }} {{ form.email.errors }}
+    <button class="breit">Login-Link senden</button>
+  </form>
+</div>
+<p class="klein"><a href="{% url 'konto:passwort' %}">Anmeldung als Systemadministrator</a></p>
+{% endblock %}

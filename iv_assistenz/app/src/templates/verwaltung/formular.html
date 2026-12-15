@@ -1,0 +1,23 @@
+{% extends "verwaltung/basis.html" %}
+{% block seitentitel %}{{ title }}{% endblock %}
+{% block seite %}
+<p><a href="{{ zurueck }}">‹ Zurück</a></p>
+<h1>{{ title }}{% if untertitel %} <span class="klein">{{ untertitel }}</span>{% endif %}</h1>
+{% if hinweis %}<p class="klein">{{ hinweis }}</p>{% endif %}
+<form method="post" class="karte formular">{% csrf_token %}
+  {% if formulare %}{% for f in formulare %}{{ f.non_field_errors }}{% endfor %}{% else %}{{ form.non_field_errors }}{% endif %}
+  {% for titel_gruppe, felder in gruppen %}
+  {% if titel_gruppe %}<h2>{{ titel_gruppe }}</h2>{% endif %}
+  {% for f in felder %}
+  {% if f.field.widget.input_type == "checkbox" %}
+    <div class="schalter">{{ f }}<label for="{{ f.id_for_label }}" style="margin:0">{{ f.label }}</label></div>
+  {% else %}
+    <label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+  {% endif %}
+  {% if f.help_text %}<div class="klein">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
+  {% endfor %}{% endfor %}
+  <p class="aktionen"><button>Speichern</button> <a class="knopf hell" href="{{ zurueck }}">Abbrechen</a></p>
+</form>
+{% if loeschen %}<form method="post" action="{{ loeschen }}">{% csrf_token %}<input type="hidden" name="next" value="{{ zurueck }}">
+<button class="gefahr" onclick="return confirm('Wirklich?')">{{ loeschen_text|default:"Löschen" }}</button></form>{% endif %}
+{% endblock %}

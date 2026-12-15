@@ -1,0 +1,4 @@
+# Add-on-Repository für Home Assistant (NFA-01). Erzeugt mit tools/addon_bauen.sh --veroeffentlichen aus
+# ledoerr/iv-assistenz (main); nicht von Hand ändern.
+name: IV-Assistenz
+url: https://github.com/ledoerr/iv-assistenz

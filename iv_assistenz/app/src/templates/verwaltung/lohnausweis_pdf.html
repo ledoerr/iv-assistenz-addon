@@ -1,0 +1,31 @@
+<!doctype html>{% load chf %}
+<html lang="de-CH"><head><meta charset="utf-8">
+<title>Lohnausweis {{ ansicht.year|stringformat:"d" }} {{ ansicht.name }}</title>
+<style>
+  @page { size: A4; margin: 18mm 18mm 16mm 18mm;
+    @bottom-left { content: "Eintragshilfe, kein amtliches Formular · erstellt {{ ansicht.today|date:'d.m.Y' }}"; font-size: 7pt; color: #555; font-family: "DejaVu Sans", "Helvetica", sans-serif; } }
+  body { font-family: "DejaVu Sans", "Helvetica", sans-serif; font-size: 10pt; color: #111; }
+  h1 { font-size: 14pt; margin: 0 0 1mm; }
+  .klein { font-size: 8pt; color: #555; }
+  table { border-collapse: collapse; margin: 4mm 0; }
+  td, th { padding: 1.5mm 3mm; border-bottom: 0.4pt solid #999; text-align: left; }
+  .zahl { text-align: right; }
+  table.ziffern { width: 130mm; }
+  table.ziffern td.zahl { white-space: nowrap; }
+  table.ziffern td:first-child, table.ziffern th:first-child { width: 12mm; color: #555; }
+  tr.summe th { border-top: 1.2pt solid #111; }
+  .block { margin-top: 6mm; }
+  .fehlt { color: #b91c1c; }
+</style></head><body>
+<h1>Lohnausweis {{ ansicht.year|stringformat:"d" }} – Werte zum Eintragen</h1>
+<p class="klein">Formular 11 (Lohnausweis), ganze Franken. Aus den freigegebenen Monaten {{ ansicht.year|stringformat:"d" }}.</p>
+{% with p=ansicht.assistant %}<div class="block"><strong>Arbeitnehmerin / Arbeitnehmer (Feld H)</strong><br>
+{{ p.first_name }} {{ p.last_name }}<br>{{ p.street }}<br>{{ p.postcode_city }}</div>{% endwith %}
+{% include "verwaltung/_lohnausweis_ziffern.html" with c=ansicht.certificate von=ansicht.period_from bis=ansicht.period_to person=ansicht.assistant %}
+<p class="klein">Ziffer 11 = Ziffer 8 − 9 − 10.1. Ziffern 2–7 und 12–14 bleiben leer, Felder F und G nicht ankreuzen.
+Zeitraum = freigegebene Monate mit Lohn; prüfen, falls die Anstellung früher begann oder später endete.</p>
+{% if ansicht.employer %}{% with e=ansicht.employer %}
+<div class="block"><strong>Arbeitgeber (Feld I)</strong><br>{{ e.first_name }} {{ e.last_name }}<br>{{ e.street }}<br>{{ e.postcode_city }}<br>
+<span class="klein">für {{ ansicht.tenant_name }} · Ort: {{ e.place_of_issue }}, Datum und Unterschrift von Hand</span></div>
+{% endwith %}{% endif %}
+</body></html>

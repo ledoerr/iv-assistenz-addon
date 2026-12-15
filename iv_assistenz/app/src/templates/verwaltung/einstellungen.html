@@ -1,0 +1,94 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}Einstellungen{% endblock %}
+{% block seite %}
+<div class="kacheln">
+<div class="karte"><h2 style="margin-top:0">Betreute Person</h2>
+<table>
+<tr><td>Name</td><td>{{ insured_person.first_name }} {{ insured_person.last_name }}</td></tr>
+<tr><td>Gesetzlicher Vertreter</td><td>{{ insured_person.legal_representative|default:"–" }}</td></tr>
+<tr><td>IBAN Auszahlung</td><td>{{ insured_person.iban|default:"–" }}</td></tr>
+<tr><td>Status</td><td>{% if insured_person.active %}aktiv{% else %}inaktiv{% endif %}</td></tr>
+</table>
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten' insured_person.id 'insured_person' %}">Bearbeiten</a></p></div>
+<div class="karte"><h2 style="margin-top:0">Arbeitgeber</h2>
+{% if employer %}<table>
+<tr><td>Name</td><td>{{ employer.first_name }} {{ employer.last_name }}</td></tr>
+<tr><td>Adresse</td><td>{{ employer.street }}<br>{{ employer.postcode_city }}</td></tr>
+<tr><td>Ausstellungsort</td><td>{{ employer.place_of_issue }}</td></tr>
+<tr><td>Ausgleichskasse</td><td>{{ employer.compensation_office|default:"–" }}{% if employer.compensation_office_number %} <span class="klein">({{ employer.compensation_office_number }})</span>{% endif %}</td></tr>
+<tr><td>Unfall- und Taggeldversicherer</td><td>{{ employer.insurer|default:"–" }}{% if employer.insurer_number %} <span class="klein">({{ employer.insurer_number }})</span>{% endif %}</td></tr>
+<tr><td>Vorsorgeeinrichtung</td><td>{{ employer.pension_fund|default:"–" }}{% if employer.pension_fund_number %} <span class="klein">({{ employer.pension_fund_number }})</span>{% endif %}</td></tr>
+<tr><td>Ansprechperson</td><td>{{ employer.contact_person|default:"–" }}{% if employer.phone %} <span class="klein">({{ employer.phone }})</span>{% endif %}</td></tr>
+</table>{% else %}<p class="fehler">Kein Arbeitgeber erfasst.</p>{% endif %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten' insured_person.id 'employer' %}">{% if employer %}Bearbeiten{% else %}Arbeitgeber erfassen{% endif %}</a></p></div>
+<div class="karte"><h2 style="margin-top:0">Beitragssätze</h2>
+{% if saetze %}<table>
+<tr><td>gültig ab</td><td class="zahl">{{ saetze.valid_from|date:"d.m.Y" }}</td></tr>
+<tr><td>AHV/IV/EO</td><td class="zahl">{{ saetze.totals.oasi_di_eo|prozent }}</td></tr>
+<tr><td>ALV</td><td class="zahl">{{ saetze.totals.ui|prozent }}</td></tr>
+<tr><td>BU / NBU</td><td class="zahl">{{ saetze.totals.oa|prozent }} / {{ saetze.totals.noa|prozent }}</td></tr>
+<tr><td>Verwaltungskosten (von AHV/IV/EO)</td><td class="zahl">{{ saetze.totals.administrative_costs|prozent }}</td></tr>
+<tr><td>Familienzulage</td><td class="zahl">{{ saetze.totals.family_allowance|prozent }}</td></tr>
+<tr><td>KTV</td><td class="zahl">{{ saetze.totals.daily_allowance|prozent }}</td></tr>
+<tr><td>BV</td><td class="zahl">{% if saetze.occupational_pension_method == "invoice" %}gemäss Rechnung{% else %}{{ saetze.totals.occupational_pension|prozent }}{% endif %}</td></tr>
+</table>{% else %}<p class="fehler">Keine Beitragssätze gültig am {{ heute|date:"d.m.Y" }}.</p>{% endif %}
+<p class="klein">Sätze total (AN + AG). Aufteilung AN/AG und ob NBU bzw. BV gerechnet wird: pro Anstellung unter
+<a href="{% url 'verwaltung:assistenz' insured_person.id %}">Assistenz</a> › Person › «Versicherung und Kostenaufteilung».</p>
+<p class="klein" style="margin-bottom:.2rem">Stände:</p>
+{% for x in alle_saetze %}<p style="margin:.2rem 0"><a href="{% url 'verwaltung:bearbeiten' insured_person.id 'contribution_rates' x.id %}">ab {{ x.valid_from|date:"d.m.Y" }}</a></p>{% endfor %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten' insured_person.id 'contribution_rates' %}">Neuer Stand</a></p></div>
+<div class="karte" id="ferien"><h2 style="margin-top:0">Schulferien</h2>
+{% with c=ferien.calendar %}
+{% if c and c.url %}<p class="klein" style="word-break:break-all">{{ c.url }}</p>{% endif %}
+{% if c %}<table>
+<tr><td>letzter Abruf</td><td>{{ c.checked_at|date:"d.m.Y H:i"|default:"–" }}</td></tr>
+<tr><td>Ergebnis</td><td>{% if c.error %}<span class="fehler">{{ c.error }}</span>{% elif c.loaded_at %}{{ c.holidays }} Ferien bzw. Feiertage geladen{% else %}–{% endif %}</td></tr>
+{% if c.error and c.loaded_at %}<tr><td>zuletzt geladen</td><td>{{ c.loaded_at|date:"d.m.Y H:i" }} (Ferien bleiben)</td></tr>{% endif %}
+</table>{% else %}<p class="klein">Noch kein Ferienkalender. Die Ferien erscheinen in Planung und Jahresübersicht nur als Markierung.</p>{% endif %}
+<form method="post" action="{% url 'verwaltung:ferienkalender' insured_person.id %}">{% csrf_token %}
+  <label for="{{ ferien_form.url.id_for_label }}">{{ ferien_form.url.label }}</label>{{ ferien_form.url }}{{ ferien_form.url.errors }}
+  <p class="klein">{{ ferien_form.url.help_text }} Die App lädt ihn beim Speichern, danach alle 24 Stunden (beim Öffnen der Übersicht) und auf Knopfdruck. Leer speichern entfernt Kalender und Ferien.</p>
+  <button>Speichern und laden</button>{% if c and c.url %} <button class="hell" name="refresh" value="1">Jetzt neu laden</button>{% endif %}
+</form>
+{% if ferien.holidays %}<details><summary>Geladene Ferien ({{ ferien.holidays|length }})</summary>
+<table>{% for h in ferien.holidays %}<tr><td>{{ h.first_day|date:"d.m.Y" }}{% if h.last_day != h.first_day %}–{{ h.last_day|date:"d.m.Y" }}{% endif %}</td><td>{{ h.name }}</td></tr>{% endfor %}</table></details>{% endif %}
+{% endwith %}</div>
+<div class="karte"><h2 style="margin-top:0">IV-Ansätze</h2>
+{% if disability_insurance %}<table>
+<tr><td>gültig ab</td><td class="zahl">{{ disability_insurance.valid_from|date:"d.m.Y" }}</td></tr>
+<tr><td>Stunde Standard</td><td class="zahl">{{ disability_insurance.hour_standard|chf }}</td></tr>
+<tr><td>Stunde besondere Qualifikation</td><td class="zahl">{{ disability_insurance.hour_special|chf }}</td></tr>
+<tr><td>Nacht</td><td class="zahl">{{ disability_insurance.night|chf }}</td></tr>
+</table>{% else %}<p class="fehler">Keine IV-Ansätze gültig.</p>{% endif %}
+<p class="klein">Gesetzlich, für alle Mandanten gleich; pflegt der Systemadministrator.</p></div>
+<div class="karte" id="qr-anzeige"><h2 style="margin-top:0">QR-Anzeige für Home Assistant</h2>
+<p class="klein">Eine Seite mit den Login-QR-Codes aller aktiven Assistenzpersonen, z. B. auf einem Tablet im Eingang.
+Sie ist ohne Anmeldung über eine geheime Adresse erreichbar; ein Code allein schickt nur einen Login-Link an die
+Person selbst (SEC-09).</p>
+{% if qr_anzeige %}
+<p><input type="text" readonly value="{{ qr_anzeige }}" onclick="this.select()"></p>
+<details><summary>Karte für das Dashboard von Home Assistant</summary>
+<p class="klein">Dashboard › Bearbeiten › Karte hinzufügen › «Webseite» (Code-Editor):</p>
+<pre class="klein">type: iframe
+url: {{ qr_anzeige }}
+aspect_ratio: 100%</pre></details>
+<form method="post" action="{% url 'verwaltung:qr_anzeige' insured_person.id %}">{% csrf_token %}
+  <button class="hell" name="action" value="renew">Neue Adresse</button>
+  <button class="hell" name="action" value="off">Ausschalten</button></form>
+{% else %}
+<form method="post" action="{% url 'verwaltung:qr_anzeige' insured_person.id %}">{% csrf_token %}
+  <button class="hell" name="action" value="renew">Einschalten</button></form>
+{% endif %}</div>
+<div class="karte" id="datenexport"><h2 style="margin-top:0">Datenexport</h2>
+<p class="klein">Alle Daten dieses Mandanten als ZIP: Stammdaten, Ansätze, Einsätze, Abrechnungen, HE und Planung
+als CSV-Tabellen (öffnen in Excel) und als JSON, dazu alle archivierten PDFs. Die Datei <em>LIESMICH.txt</em> im ZIP
+beschreibt Tabellen und Spalten. Die Daten bleiben so auch ohne die App lesbar.</p>
+<p class="klein">Der ZIP enthält Lohn- und Personendaten: sicher aufbewahren.</p>
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:datenexport' insured_person.id %}">ZIP herunterladen</a></p></div>
+</div>
+<h2>Zugriffe des Systemadministrators</h2>
+<p class="klein">Der Systemadministrator sieht die Daten dieses Mandanten nur nach einer begründeten, befristeten
+Freischaltung (SEC-07). Jede Freischaltung steht hier.</p>
+{% include "system/_freischaltungen.html" with eintraege=freischaltungen_protokoll %}
+<p class="klein">Verfügungen (STA-08) folgen.</p>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Zweiter Faktor</h1>
+{% if setup %}
+<div class="karte">
+  <h2>Einmalig einrichten</h2>
+  <p>Den Schlüssel in einer Authenticator-App (z. B. Google Authenticator, Microsoft Authenticator, 1Password)
+  als neues Konto erfassen (zeitbasiert, 6 Ziffern) und danach den angezeigten Code eingeben.</p>
+  <p><strong style="font-family:monospace;font-size:1.1rem">{{ setup.key }}</strong></p>
+  <p class="klein">Auf dem Handy: <a href="{{ setup.uri }}">in der Authenticator-App öffnen</a></p>
+</div>
+{% endif %}
+<div class="karte">
+  <form method="post">{% csrf_token %}
+    {% for e in form.non_field_errors %}<p class="fehler">{{ e }}</p>{% endfor %}
+    <label for="{{ form.code.id_for_label }}">{{ form.code.label }}</label>{{ form.code }}{{ form.code.errors }}
+    <button class="breit">Anmelden</button>
+  </form>
+</div>
+<p class="klein">App verloren? Den zweiten Faktor setzt ein anderer Systemadministrator im Bereich «Konten» zurück,
+sonst auf dem Server: <code>manage.py reset_second_factor &lt;benutzername&gt;</code>.</p>
+{% endblock %}

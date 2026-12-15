@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}System · {% block seitentitel %}Übersicht{% endblock %}{% endblock %}
+{% block inhalt %}
+<div class="mandantkopf">
+  <div><span class="name">System</span></div>
+  <nav class="reiter">
+    <a href="{% url 'verwaltung:system' %}" class="{% if bereich == 'uebersicht' %}aktiv{% endif %}">Übersicht</a>
+    <a href="{% url 'verwaltung:iv_ansaetze' %}" class="{% if bereich == 'disability_insurance' %}aktiv{% endif %}">IV-Ansätze</a>
+    <a href="{% url 'verwaltung:konten' %}" class="{% if bereich == 'konten' %}aktiv{% endif %}">Konten</a>
+    <a href="{% url 'verwaltung:system_archiv' %}" class="{% if bereich == 'archiv' %}aktiv{% endif %}">Archiv</a>
+    <a href="{% url 'verwaltung:system_datenexport' %}" class="{% if bereich == 'datenexport' %}aktiv{% endif %}">Datenexport</a>
+    <a href="{% url 'verwaltung:freischaltungen' %}" class="{% if bereich == 'freischaltungen' %}aktiv{% endif %}">Freischaltungen</a>
+  </nav>
+</div>
+{% block seite %}{% endblock %}
+{% endblock %}

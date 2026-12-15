@@ -1,0 +1,15 @@
+<style>
+  /* PLA-12/14: Orte eckig und farbig nach Kategorie, Personen rund und blau; nie Farbe allein (Kürzel dazu). */
+  .ort { border-radius:6px; border:2px solid #6b7280; background:#fff; color:#374151; }
+  .ort.ort-home { border-color:#6b7280; color:#374151; } .ort.ort-home.voll { background:#374151; color:#fff; }
+  .ort.ort-institution { border-color:#0f766e; color:#0f766e; } .ort.ort-institution.voll { background:#0f766e; color:#fff; }
+  .ort.ort-no_allowance { border-color:#0f766e; color:#0f766e; } .ort.ort-no_allowance.voll { background:#0f766e; color:#fff; }
+  .ort.ort-hospital { border-color:#c2410c; color:#9a3412; } .ort.ort-hospital.voll { background:#c2410c; color:#fff; }
+  .ort.ort-care_home { border-color:#6d28d9; color:#5b21b6; } .ort.ort-care_home.voll { background:#6d28d9; color:#fff; }
+  .zelle.hell-home { background:#fff; border-color:#d1d5db; }
+  .zelle.hell-institution, .zelle.hell-no_allowance { background:#ccfbf1; border-color:#0f766e; }
+  .zelle.hell-hospital { background:#ffedd5; border-color:#c2410c; }
+  .zelle.hell-care_home { background:#ede9fe; border-color:#6d28d9; }
+  .person { border-radius:999px; border:2px solid var(--blau); background:#fff; color:var(--blau); }
+  .person.voll { background:var(--blau); color:#fff; }
+</style>

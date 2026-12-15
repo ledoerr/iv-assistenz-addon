@@ -1,0 +1,25 @@
+{# ERF-15: Stunden mit Kommastellen (1,75) beim Verlassen in Stunden und Minuten umrechnen; Schnellwahl füllt beide Felder. #}
+<script>
+(function(){
+  function teile(total){ return [Math.floor(total/60), total%60]; }
+  function setze(h, m, total){ var t = teile(total); h.value = t[0]; m.value = t[1] ? t[1] : ''; }
+  document.querySelectorAll('.dauer').forEach(function(box){
+    var h = box.querySelector('.dauer-h'), m = box.querySelector('.dauer-m');
+    if (box.dataset.bereit) return; box.dataset.bereit = '1';
+    h.addEventListener('change', function(){
+      var v = h.value.trim().replace(',', '.');
+      if (!/^\d*\.\d+$/.test(v)) return;
+      var min = parseInt(m.value || '0', 10);
+      setze(h, m, Math.round(parseFloat(v) * 60) + (isNaN(min) ? 0 : min));
+    });
+  });
+  var h = document.getElementById('id_hours_0'), m = document.getElementById('id_hours_1');
+  if (!h) return;
+  document.querySelectorAll('[data-stunden]').forEach(function(b){
+    b.addEventListener('click', function(){ setze(h, m, Math.round(parseFloat(b.dataset.stunden) * 60)); });
+  });
+  document.querySelectorAll('[data-minuten]').forEach(function(b){
+    b.addEventListener('click', function(){ if (!h.value) h.value = '0'; m.value = b.dataset.minuten === '0' ? '' : b.dataset.minuten; });
+  });
+})();
+</script>

@@ -1,0 +1,14 @@
+{% extends "system/basis.html" %}{% load chf %}
+{% block seitentitel %}IV-Ansätze{% endblock %}
+{% block seite %}
+<h1>IV-Ansätze</h1>
+<p class="klein">Gesetzliche Ansätze, für alle Mandanten gleich (STA-05). Massgebend ist der am Monatsende gültige Eintrag.</p>
+<p class="aktionen"><a class="knopf" href="{% url 'verwaltung:iv_ansatz_neu' %}">Neue Ansätze erfassen</a></p>
+<table>
+<tr><th>Gültig ab</th><th>Stunde Standard</th><th>Stunde besondere Qualifikation</th><th>Nachtpauschale</th></tr>
+{% for r in rates %}<tr>
+  <td><a href="{% url 'verwaltung:iv_ansatz' r.id %}">{{ r.valid_from|date:"d.m.Y" }}</a></td>
+  <td>{{ r.hour_standard|chf }}</td><td>{{ r.hour_special|chf }}</td><td>{{ r.night|chf }}</td>
+</tr>{% empty %}<tr><td colspan="4" class="fehler">Keine IV-Ansätze erfasst.</td></tr>{% endfor %}
+</table>
+{% endblock %}

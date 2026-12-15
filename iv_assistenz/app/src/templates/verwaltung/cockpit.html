@@ -1,0 +1,27 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}Cockpit{% endblock %}
+{% block seite %}
+<h2 style="margin-top:0">Pendenzen</h2>
+<div class="karte">
+{% for p in pendenzen %}
+<div class="pendenz"><a href="{{ p.url }}">{{ p.text }}</a>
+  <span class="marke {{ p.kind }}">{% if p.kind == "pruefen" %}Prüfen{% elif p.kind == "he" %}HE{% else %}Daten{% endif %}</span></div>
+{% empty %}<p style="margin:0">Keine Pendenzen.</p>{% endfor %}
+</div>
+
+<h2>{{ heute|date:"F Y" }}</h2>
+{% if laufend %}
+<table>
+<tr><th>Assistenzperson</th><th>Status</th><th class="zahl">Stunden</th><th class="zahl">Nächte</th></tr>
+{% for z in laufend %}<tr>
+  <td><a href="{% url 'verwaltung:anstellung' insured_person.id z.employment.id %}">{{ z.employment.full_name }}</a></td>
+  <td><a href="{% url 'verwaltung:monat' insured_person.id z.employment.id heute.year heute.month %}">{% if z.summary %}<span class="status {{ z.summary.status }}">{{ z.summary.status_label }}</span>{% else %}<span class="klein">noch nichts erfasst</span>{% endif %}</a></td>
+  <td class="zahl">{% if z.summary %}{{ z.summary.hours|zahl }}{% endif %}</td>
+  <td class="zahl">{% if z.summary %}{{ z.summary.nights }}{% endif %}</td>
+</tr>{% endfor %}
+</table>
+{% else %}<p>Keine aktiven Anstellungen. <a href="{% url 'verwaltung:assistenz' insured_person.id %}">Assistenz</a></p>{% endif %}
+
+<p class="aktionen"><a class="knopf hell" href="{% url 'he:planung_jahr_aktuell' insured_person.id %}?next={{ request.get_full_path|urlencode }}">Jahresübersicht Nächte</a></p>
+{% if he_aktiv %}<p class="aktionen"><a class="knopf hell" href="{% url 'verwaltung:he_quartal' insured_person.id year quarter %}">HE Q{{ quarter }} {{ year|stringformat:"d" }}: Aufenthalte</a></p>{% endif %}
+{% endblock %}

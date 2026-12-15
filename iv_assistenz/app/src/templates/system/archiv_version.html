@@ -1,0 +1,8 @@
+{% extends "system/basis.html" %}
+{% block seitentitel %}Archiv{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:system_archiv' %}">‹ Archiv</a></p>
+<h1>Abrechnung {{ version.month }}/{{ version.year }}, Version {{ version.version }}</h1>
+<p class="klein">Freigegeben am {{ version.created_at|date:"d.m.Y H:i" }}. Gespeicherte Berechnungsgrundlagen (Snapshot), unverändert.</p>
+<pre class="karte" style="overflow:auto;font-size:.8rem">{{ snapshot }}</pre>
+{% endblock %}

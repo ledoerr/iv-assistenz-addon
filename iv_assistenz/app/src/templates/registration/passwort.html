@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Anmelden als Systemadministrator</h1>
+<div class="karte">
+  <form method="post">{% csrf_token %}
+    {% for e in form.non_field_errors %}<p class="fehler">{{ e }}</p>{% endfor %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>{{ form.username }}
+    <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>{{ form.password }}
+    <button class="breit">Weiter</button>
+  </form>
+</div>
+<p class="klein">Danach folgt der Code aus der Authenticator-App (zweiter Faktor). Alle anderen melden sich mit dem
+<a href="{% url 'login' %}">Login-Link</a> an.</p>
+{% endblock %}

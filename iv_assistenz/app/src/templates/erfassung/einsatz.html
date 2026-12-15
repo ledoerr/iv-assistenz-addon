@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Einsatz bearbeiten</h1>
+<div class="karte">{% include "erfassung/_form.html" %}</div>
+<form method="post" action="{% url 'erfassung:loeschen' shift.id %}">{% csrf_token %}<button class="gefahr">Einsatz löschen</button></form>
+<p><a href="{% url 'erfassung:monat' shift.employment_id shift.date.year shift.date.month %}">Zurück zum Monat</a></p>
+{% endblock %}

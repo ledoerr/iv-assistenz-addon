@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de-CH"><head><meta charset="utf-8">
+<title>Kontrollblatt HE Q{{ sheet.quarter }} {{ sheet.year|stringformat:"d" }}</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 14mm 13mm;
+    @bottom-left { content: "Kontrollblatt zur Rechnung HE Minderjährige 318.632.2"; font-size: 7pt; color: #555; font-family: "DejaVu Sans", "Helvetica", sans-serif; } }
+  body { font-family: "DejaVu Sans", "Helvetica", sans-serif; font-size: 8.5pt; color: #111; }
+  h1 { font-size: 11pt; margin: 0 0 1mm; }
+  .kopf { margin-bottom: 5mm; }
+  .monate { display: flex; gap: 5mm; }
+  .monate table { flex: 1; border-collapse: collapse; }
+  th, td { border: 0.4pt solid #333; padding: 0.55mm 1mm; text-align: center; }
+  th.monat { font-size: 9pt; }
+  td.tag { text-align: left; width: 7mm; }
+  .legende { margin-top: 7mm; }
+  .legende dt { font-weight: bold; float: left; width: 12mm; }
+  .legende dd { margin: 0 0 2.5mm 12mm; }
+  .legende dd strong { display: block; }
+  .summen { margin-top: 4mm; border-collapse: collapse; }
+  .summen td, .summen th { padding: 0.8mm 3mm; }
+</style></head><body>
+<div class="kopf">
+  <h1>Kontrollblatt für den Anspruch auf Hilflosenentschädigung</h1>
+  <div>{{ sheet.tenant.last_name }} {{ sheet.tenant.first_name }} · Q{{ sheet.quarter }} {{ sheet.year|stringformat:"d" }}{% if version %} · Version {{ version }}, eingereicht am {{ submitted_on|date:"d.m.Y" }}{% endif %}</div>
+</div>
+<div class="monate">
+{% for label, m in sheet.months %}
+<table>
+  <tr><th class="monat" colspan="{{ sheet.columns|length|add:1 }}">{{ label }}</th></tr>
+  <tr><th></th>{% for c in sheet.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for day, column in m.days %}<tr><td class="tag">{{ day }}</td>{% for c in sheet.columns %}<td>{% if c == column %}×{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</table>
+{% endfor %}
+</div>
+<table class="summen">
+  <tr><th>Nächte</th>{% for c, text, n in sheet.nights_by_column %}<th>{{ c }}</th>{% endfor %}</tr>
+  <tr><td>Quartal</td>{% for c, text, n in sheet.nights_by_column %}<td>{{ n }}</td>{% endfor %}</tr>
+</table>
+<dl class="legende">
+{% for c, title, text in sheet.legend %}<dt>{{ c }}</dt><dd><strong>{{ title }}</strong>{{ text }}</dd>{% endfor %}
+</dl>
+</body></html>

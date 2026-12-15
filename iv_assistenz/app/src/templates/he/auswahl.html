@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Betreute Person wählen</h1>
+{% for p in personen %}
+<p><a class="knopf breit" style="display:block;text-align:center" href="{% url 'he:quartal' p.id year quarter %}">{{ p.full_name }}</a></p>
+{% endfor %}
+{% endblock %}

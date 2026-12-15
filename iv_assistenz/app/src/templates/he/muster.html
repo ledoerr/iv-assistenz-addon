@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Ort nach Muster{% endblock %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<p><a href="{% if weiter %}{{ weiter }}{% else %}{% url 'he:quartal' beneficiary.id quartal.0 quartal.1 %}{% endif %}">‹ zurück</a></p>
+<h1>Ort nach Muster</h1>
+<p>Wiederkehrende Übernachtungen von <strong>{{ beneficiary.full_name }}</strong> in einem Schritt eintragen, z. B. während der Schulwochen die Nächte Mittwoch und Donnerstag im Internat.</p>
+<form method="post">{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="fehler">{{ e }}</p>{% endfor %}
+  <div class="karte">
+    <label for="{{ form.location.id_for_label }}">{{ form.location.label }}</label>{{ form.location }}{{ form.location.errors }}
+    <fieldset class="muster"><legend>{{ form.weekdays.label }}</legend>
+      <div class="wahl">{% for c in form.weekdays %}<label class="wahlchip breit">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+      <p class="klein">Nacht vom genannten Abend auf den nächsten Morgen.</p>{{ form.weekdays.errors }}
+    </fieldset>
+    <label for="{{ form.start.id_for_label }}">{{ form.start.label }}</label>{{ form.start }}{{ form.start.errors }}
+    <label for="{{ form.end.id_for_label }}">{{ form.end.label }}</label>{{ form.end }}{{ form.end.errors }}
+    <label class="schalter">{{ form.skip_holidays }} {{ form.skip_holidays.label }}</label>
+    <p class="klein">{{ form.skip_holidays.help_text }}</p>
+    <fieldset class="muster"><legend>{{ form.mode.label }}</legend>
+      {% for r in form.mode %}<label class="schalter">{{ r.tag }} {{ r.choice_label }}</label>{% endfor %}
+    </fieldset>
+    <button class="breit{% if vorschau %} hell{% endif %}" name="aktion" value="vorschau">Vorschau</button>
+  </div>
+  {% if vorschau %}
+  <h2>Vorschau: {{ vorschau.location.name }}</h2>
+  <div class="karte">
+    <p><strong>{{ vorschau.changed|length }} Nächte</strong> werden eingetragen.{% if vorschau.unchanged %} {{ vorschau.unchanged|length }} sind schon dort.{% endif %}</p>
+    {% if vorschau.changed %}<p class="klein tage">{% for d in vorschau.changed %}<span class="tag">{{ d|date:"D d.m." }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if vorschau.holiday %}<p><strong>{{ vorschau.holiday|length }} ausgelassen</strong> (Schulferien):</p>
+      <p class="klein tage">{% for d in vorschau.holiday %}<span class="tag">{{ d|date:"D d.m." }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if vorschau.occupied %}<p><strong>{{ vorschau.occupied|length }} ausgelassen</strong> (schon an einem anderen Ort):</p>
+      <p class="klein tage">{% for d in vorschau.occupied %}<span class="tag">{{ d|date:"D d.m." }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if vorschau.locked %}<p><strong>{{ vorschau.locked|length }} ausgelassen</strong> (Quartal eingereicht und gesperrt):</p>
+      <p class="klein tage">{% for d in vorschau.locked %}<span class="tag">{{ d|date:"D d.m." }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if form.cleaned_data.skip_holidays and not vorschau.has_holidays %}<div class="meldung">Es ist kein Ferienkalender hinterlegt; die App kann keine Schulferien auslassen. Den Kalender hinterlegt die Verwaltung unter Einstellungen.</div>{% endif %}
+    {% if vorschau.changed %}<button class="breit" name="aktion" value="speichern">{{ vorschau.changed|length }} Nächte speichern</button>
+    {% else %}<p class="klein">Nichts zu speichern.</p>{% endif %}
+  </div>
+  {% endif %}
+</form>
+<p class="klein">Danach lassen sich einzelne Nächte wie gewohnt in der Monatsmaske ändern. Aufeinanderfolgende Nächte am gleichen Ort werden als ein Aufenthalt gespeichert.</p>
+<style>
+  fieldset.muster { border:0; padding:0; margin:.6rem 0 0; } fieldset.muster legend { font-weight:600; padding:0; margin-bottom:.25rem; }
+  .wahl { display:flex; flex-wrap:wrap; gap:.3rem; }
+  .wahlchip { margin:0; font-weight:400; }
+  .wahlchip input { position:absolute; opacity:0; width:1px; height:1px; }
+  .wahlchip span { display:inline-block; min-height:2.75rem; line-height:2.75rem; padding:0 .6rem; text-align:center;
+    border:1px solid var(--blau); border-radius:8px; background:#fff; color:var(--blau); }
+  .wahlchip input:checked + span { background:var(--blau); color:#fff; }
+  .wahlchip input:focus-visible + span { outline:3px solid #f59e0b; }
+  .tage { line-height:1.7; } .tage .tag { white-space:nowrap; }
+</style>
+{% endblock %}

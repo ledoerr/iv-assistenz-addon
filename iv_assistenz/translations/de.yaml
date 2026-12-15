@@ -1,0 +1,63 @@
+configuration:
+  base_url:
+    name: Adresse der App
+    description: >-
+      Öffentliche Adresse für Login-Links und Formulare, z. B. https://iv-assistenz.tailxxxx.ts.net
+      (Name des Tailscale-Knotens). Mit https:// sind Cookies nur über HTTPS gültig.
+  home_network_hosts:
+    name: Adressen im Heimnetz
+    description: >-
+      IP-Adressen oder Namen, unter denen die App im Heimnetz auf Port 8000 erreichbar sein soll,
+      z. B. 192.168.0.34. Anmelden geht dort nur, wenn die Adresse der App mit http:// beginnt.
+  admin_username:
+    name: Benutzername Systemadministrator
+    description: Wird beim ersten Start angelegt; das Startpasswort steht einmal im Protokoll.
+  admin_email:
+    name: E-Mail Systemadministrator
+  tailscale_authkey:
+    name: Tailscale Auth-Key
+    description: >-
+      Einmal-Schlüssel aus der Tailscale-Verwaltung (Settings › Keys). Nur für die erste Anmeldung nötig,
+      danach kann das Feld leer bleiben. Leer und nie angemeldet = ohne Tailscale.
+  tailscale_hostname:
+    name: Name im Tailnet
+  tailscale_mode:
+    name: Zugriff über Tailscale
+    description: >-
+      funnel = öffentlich über HTTPS (Assistenzpersonen brauchen nur den Link), serve = nur Geräte im
+      eigenen Tailnet, off = kein Tailscale.
+  email_host:
+    name: SMTP-Server
+    description: Für Login-Links. Leer = Links erscheinen nur im Protokoll.
+  email_port:
+    name: SMTP-Port
+  email_user:
+    name: SMTP-Benutzer
+  email_password:
+    name: SMTP-Passwort
+  email_tls:
+    name: STARTTLS
+  email_from:
+    name: Absender
+  backup_time:
+    name: Zeit der täglichen Sicherung
+    description: Ortszeit (Home Assistant), Format HH:MM.
+  backup_keep_days:
+    name: Sicherungen auf dem Pi (Tage)
+  proton_username:
+    name: Proton-Benutzer
+    description: Leer = keine Kopie nach Proton Drive.
+  proton_password:
+    name: Proton-Passwort
+  proton_otp_secret:
+    name: Proton 2FA-Schlüssel
+    description: >-
+      Nur bei Zwei-Faktor-Anmeldung: der geheime Schlüssel (Base32) aus der Einrichtung der
+      Authenticator-App, nicht ein sechsstelliger Code.
+  proton_folder:
+    name: Ordner in Proton Drive
+  proton_keep_days:
+    name: Tägliche Sicherungen in Proton Drive (Tage)
+    description: Die erste Sicherung jedes Monats bleibt zusätzlich im Unterordner «monatlich» (nicht gelöscht).
+network:
+  8000/tcp: Zugriff im Heimnetz

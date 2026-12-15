@@ -1,0 +1,31 @@
+{% extends "system/basis.html" %}
+{% block seitentitel %}Freischalten: {{ tenant.full_name }}{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:system' %}">‹ Übersicht</a></p>
+<h1>Freischalten: {{ tenant.full_name }}</h1>
+<p class="klein">Während der Freischaltung haben Sie die vollen Rechte einer Verwaltung dieses Mandanten. Die App zeigt
+dann einen roten Rand. Begründung, Zeitpunkt und Dauer werden protokolliert; die Verwaltung des Mandanten sieht das
+Protokoll unter «Einstellungen».</p>
+<form method="post" class="karte formular">{% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>{{ form.reason }}
+  <div class="klein">{{ form.reason.help_text }}</div>{{ form.reason.errors }}
+  <label for="{{ form.minutes.id_for_label }}">{{ form.minutes.label }}: <output id="dauer-text"></output></label>{{ form.minutes }}
+  <div class="klein">{{ form.minutes.help_text }}</div>{{ form.minutes.errors }}
+  <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>{{ form.password }}{{ form.password.errors }}
+  <label for="{{ form.code.id_for_label }}">{{ form.code.label }}</label>{{ form.code }}{{ form.code.errors }}
+  <p class="aktionen"><button class="gefahr">Freischalten</button> <a class="knopf hell" href="{% url 'verwaltung:system' %}">Abbrechen</a></p>
+</form>
+<script>
+(function () {
+  const regler = document.getElementById('{{ form.minutes.id_for_label }}');
+  const text = document.getElementById('dauer-text');
+  function zeigen() {
+    const m = parseInt(regler.value, 10), h = Math.floor(m / 60), r = m % 60;
+    text.textContent = (h ? h + ' Std. ' : '') + (r ? r + ' Min.' : '');
+  }
+  regler.addEventListener('input', zeigen);
+  zeigen();
+})();
+</script>
+{% endblock %}

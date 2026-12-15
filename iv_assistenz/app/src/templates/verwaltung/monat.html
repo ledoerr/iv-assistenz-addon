@@ -1,0 +1,79 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}{{ employment.full_name }}, {{ m.label }}{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:anstellung' insured_person.id employment.id %}">‹ {{ employment.full_name }}</a></p>
+<h1>{{ employment.full_name }}, {{ m.label }} <span class="status {{ m.status }}">{{ m.status_label }}</span></h1>
+{% if m.confirmed_at %}<p class="klein">Digital bestätigt am {{ m.confirmed_at|date:"d.m.Y H:i" }}</p>{% endif %}
+{% if fehler %}<div class="meldung error">{{ fehler }} <a href="{% url 'verwaltung:cockpit' insured_person.id %}">Fehlende Angaben im Cockpit</a></div>{% endif %}
+{% for h in d.notes %}<div class="meldung">{{ h }}</div>{% endfor %}
+
+{% if d %}
+<div class="karte">
+<table>
+<tr><td>Stunden / Nächte</td><td class="zahl">{{ d.totals.hours|zahl }} h / {{ d.totals.nights }}</td></tr>
+<tr><td>Bruttolohn</td><td class="zahl">{{ d.wage.gross|chf }}</td></tr>
+<tr><td>Abzüge Arbeitnehmer</td><td class="zahl">{{ d.total_employee_deductions|chf }}</td></tr>
+<tr><td><strong>Auszahlung</strong></td><td class="zahl"><strong>{{ d.payout|chf }}</strong></td></tr>
+<tr><td>IV-Vergütung</td><td class="zahl">{{ d.disability_insurance.total|chf }}</td></tr>
+<tr><td>Beiträge Arbeitgeber</td><td class="zahl">{{ d.total_employer_contributions|chf }}</td></tr>
+<tr><td>Lücke (Über-/Unterdeckung)</td><td class="zahl">{{ d.shortfall|chf }}</td></tr>
+</table>
+</div>
+<h2>Dokumente {% if m.status != "approved" %}<span class="klein">(Entwurf)</span>{% endif %}</h2>
+<p>{% for key, v in varianten.items %}<a class="knopf hell" href="{% url 'verwaltung:pdf' insured_person.id employment.id m.year m.month key %}" target="_blank">{{ v.0 }}</a> {% endfor %}</p>
+<p class="klein">Dossier = Rapport + Lohnabrechnung + Abrechnung IV · Assistenzperson = Rapport + Lohnabrechnung · IV = Lohnabrechnung</p>
+{% endif %}
+
+{% if planung.nights %}
+<h2>Nachtwachen: Planung und Erfassung</h2>
+<form method="post" id="nachfuehren" action="{% url 'he:planung' insured_person.id m.year m.month %}?next={{ request.get_full_path|urlencode }}">{% csrf_token %}</form>
+<table class="nachtplan">
+<tr><th>Nacht</th><th>Ort</th><th>Stand</th></tr>
+{% for n in planung.nights %}<tr>
+  <td>{{ n.day|date:"D d.m." }}</td>
+  <td>{% if n.location.default %}zu Hause{% else %}<strong title="{{ n.location.name }}">{{ n.location.abbreviation|default:n.location.name }}</strong>{% endif %}</td>
+  <td>{% if n.deviation %}<span class="fehler">⚠ {{ n.status }}</span>{% else %}{{ n.status }}{% endif %}
+    {% if n.remark %}<br><span class="klein">✎ {{ n.remark }}</span>{% endif %}
+    {% if n.hint %}<br><span class="fehler">⚠ {{ n.hint }}</span>{% if n.can_confirm_away %}
+      <button class="hell" form="nachfuehren" name="confirm_away" value="{{ n.day.day }}" style="display:block;min-height:2.75rem;margin-top:.25rem">Ausser Haus bestätigen</button>{% endif %}
+    {% elif n.away_confirmed %}<br><span class="klein">ausser Haus bestätigt</span>{% endif %}</td>
+</tr>{% endfor %}
+</table>
+<p class="klein">Nachtwache ausser Haus (z. B. Begleitung im Spital) bestätigen, damit der Hinweis entfällt. <a href="{% url 'he:planung' insured_person.id m.year m.month %}?next={{ request.get_full_path|urlencode }}">Planung des Monats ›</a></p>
+{% endif %}
+
+<h2>Aktionen</h2>
+{% if m.status != "approved" %}
+<form method="post" action="{% url 'verwaltung:freigeben' insured_person.id employment.id m.year m.month %}" style="display:inline">{% csrf_token %}
+{% if planung.to_adopt %}<label class="schalter"><input type="checkbox" name="adopt_planning" value="1" checked>
+  {{ planung.to_adopt }} erfasste Nachtwache{{ planung.to_adopt|pluralize:"n" }} in die Planung übernehmen</label>{% endif %}
+<label class="schalter"><input type="checkbox" name="notify" value="1" checked>
+  {{ employment.first_name }} per E-Mail benachrichtigen (nur Hinweis mit Link, ohne Lohndaten)</label>
+<button {% if fehler %}disabled{% endif %}>Freigeben und archivieren</button></form>
+{% if m.status == "open" %}<span class="klein"> Noch nicht von der Assistenzperson eingereicht.</span>{% endif %}
+{% endif %}
+{% if m.status != "open" %}
+<form method="post" action="{% url 'verwaltung:zurueckweisen' insured_person.id employment.id m.year m.month %}" class="karte" style="margin-top:1rem">{% csrf_token %}
+<label for="grund">{% if m.status == "approved" %}Korrektur: Monat wieder öffnen{% else %}Zurückweisen{% endif %}</label>
+<input type="text" name="grund" id="grund" placeholder="Grund">
+{% if m.status == "approved" %}<input type="hidden" name="korrektur" value="1">{% endif %}
+<button class="hell" style="margin-top:.5rem">Wieder öffnen</button></form>
+{% endif %}
+
+{% if archiv %}<h2>Archiv</h2><table>{% for a in archiv %}<tr><td>Version {{ a.version }}</td><td>{{ a.created_at|date:"d.m.Y H:i" }}</td>
+<td>{% for key, v in varianten.items %}<a href="{% url 'verwaltung:archiv' insured_person.id a.id key %}">{{ v.0 }}</a> {% endfor %}</td></tr>{% endfor %}</table>{% endif %}
+
+<h2>Einsätze</h2>
+<table><tr><th>Datum</th><th class="zahl">Stunden</th><th>Nacht</th><th>Bemerkung</th><th></th></tr>
+{% for e in shifts %}<tr><td>{{ e.date|date:"D d.m.Y" }}</td><td class="zahl">{{ e.hours|zahl }}</td><td>{% if e.night_shift %}✓{% endif %}</td><td>{{ e.remark }}</td>
+<td>{% if bearbeitbar %}<a href="{% url 'verwaltung:einsatz' insured_person.id employment.id e.id %}">bearbeiten</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="klein">Keine Einsätze.</td></tr>{% endfor %}
+</table>
+{% if bearbeitbar %}<p><a class="knopf hell" href="{% url 'verwaltung:einsatz_neu' insured_person.id employment.id m.year m.month %}">Einsatz für {{ employment.first_name }} erfassen</a></p>
+{% else %}<p class="klein">Einsätze ändern: Monat zuerst wieder öffnen.</p>{% endif %}
+
+{% if protokoll %}<details class="karte"><summary><strong>Änderungsprotokoll</strong> ({{ protokoll|length }})</summary>
+<table class="protokoll"><tr><th>Wann</th><th>Wer</th><th>Was</th></tr>
+{% for c in protokoll %}<tr><td>{{ c.changed_at|date:"d.m.Y H:i" }}</td><td>{{ c.changed_by|default:"–" }}</td>
+<td>{{ c.action_label }}: {% if c.before %}{% include "verwaltung/_einsatz_kurz.html" with v=c.before %}{% endif %}{% if c.before and c.after %} → {% endif %}{% if c.after %}{% include "verwaltung/_einsatz_kurz.html" with v=c.after %}{% endif %}</td></tr>{% endfor %}
+</table><p class="klein">ERF-11: wer wann welchen Einsatz erfasst, geändert oder gelöscht hat (nur für die Verwaltung).</p></details>{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% load chf %}{# AUS-02: Werte nach Ziffern des Lohnausweises (Formular 11), ganze Franken; c = SalaryCertificate #}
+<table class="ziffern">
+  <tr><td>C</td><td>AHV-Nr.</td><td class="zahl">{{ c.ahv_number|default:"–" }}</td></tr>
+  {% if person %}<tr><td>C</td><td>Geburtsdatum</td><td class="zahl">{% if person.date_of_birth %}{{ person.date_of_birth|date:"d.m.Y" }}{% else %}<span class="fehlt">fehlt – bei den Personendaten erfassen</span>{% endif %}</td></tr>{% endif %}
+  <tr><td>E</td><td>Zeitraum</td><td class="zahl">{% if von %}{{ von|date:"d.m.Y" }} – {{ bis|date:"d.m.Y" }}{% else %}{{ c.first_month|stringformat:"02d" }}–{{ c.last_month|stringformat:"02d" }}/{{ jahr|stringformat:"d" }}{% endif %}</td></tr>
+  <tr><td>1</td><td>Lohn</td><td class="zahl">{{ c.gross_rounded|franken }}</td></tr>
+  <tr><td>8</td><td>Bruttolohn total</td><td class="zahl">{{ c.gross_rounded|franken }}</td></tr>
+  <tr><td>9</td><td>Beiträge AHV/IV/EO/ALV/NBUV <span class="klein">(inkl. KTV, wenn gerechnet)</span></td><td class="zahl">− {{ c.contributions|franken }}</td></tr>
+  <tr><td>10.1</td><td>Berufliche Vorsorge, ordentliche Beiträge</td><td class="zahl">− {{ c.occupational_pension|franken }}</td></tr>
+  <tr class="summe"><th>11</th><th>Nettolohn</th><th class="zahl">{{ c.net|franken }}</th></tr>
+</table>

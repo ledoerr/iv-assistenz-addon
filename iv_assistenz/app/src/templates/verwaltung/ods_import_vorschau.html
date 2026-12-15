@@ -1,0 +1,28 @@
+{% extends "verwaltung/basis.html" %}
+{% load chf %}
+{% block seitentitel %}ODS-Import: Vorschau{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:ods_import' insured_person.id a.id %}">‹ andere Datei</a></p>
+<h1>Vorschau ODS-Import <span class="klein">{{ a.full_name }}</span></h1>
+{% if p.assistant_ods and p.assistant_ods != p.assistant_app %}<p class="fehler">Die Datei gehört zu
+«{{ p.assistant_ods }}», die Anstellung zu «{{ p.assistant_app }}». Bitte prüfen, ob es die richtige Datei ist.</p>{% endif %}
+{% if p.changes %}<h2>Stammdaten</h2><ul>{% for c in p.changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+{% if p.warnings %}<h2>Hinweise</h2><ul class="klein">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+<form method="post">{% csrf_token %}
+<input type="hidden" name="confirm" value="1">
+<h2>Monate</h2>
+<p class="klein">Beträge der App neben der ODS; Abweichungen ab 5 Rappen sind markiert (z. B. Rundung F-17, IV-Ansätze).</p>
+<table>
+<tr><th></th><th>Monat</th><th class="zahl">Stunden</th><th class="zahl">Nächte</th><th>Status</th><th>App / ODS</th></tr>
+{% for m in p.months %}<tr>
+  <td>{% if m.status == "import" %}<input type="checkbox" name="months" value="{{ m.key }}" checked aria-label="{{ m.label }}">{% endif %}</td>
+  <td>{{ m.label }}</td><td class="zahl">{{ m.hours }}</td><td class="zahl">{{ m.nights }}</td>
+  <td>{{ m.status_label }}{% if m.message %}<br><span class="fehler">{{ m.message }}</span>{% endif %}</td>
+  <td class="klein">{% for label, app, ods, diff in m.comparison %}{{ label }} {{ app|chf }}{% if ods is not None %} / {{ ods|chf }}{% if diff %} <span class="{% if m.deviates %}fehler{% endif %}">({{ diff|chf }})</span>{% endif %}{% endif %}<br>{% endfor %}</td>
+</tr>{% endfor %}
+</table>
+{% if p.importable %}<p class="klein">Der Import gibt die gewählten Monate frei (Snapshot und PDFs im Archiv). Das kann
+einige Minuten dauern.</p>
+<button>{{ p.importable|length }} Monate importieren</button>{% else %}<p>Keine Monate zu importieren.</p>{% endif %}
+</form>
+{% endblock %}

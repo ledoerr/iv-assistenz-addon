@@ -1,0 +1,16 @@
+{% extends "system/basis.html" %}
+{% block seitentitel %}Archiv{% endblock %}
+{% block seite %}
+<h1>Archiv der Abrechnungen</h1>
+<p class="klein">Freigegebene Abrechnungen sind unveränderlich (DOS-06); hier nur zum Nachsehen der Berechnungsgrundlagen.
+Die PDFs stehen auf der Monatsseite des Mandanten.</p>
+<table>
+<tr><th>Freigegeben</th><th>Mandant</th><th>Assistenzperson</th><th>Monat</th><th>Version</th></tr>
+{% for e in eintraege %}<tr>
+  <td>{{ e.version.created_at|date:"d.m.Y H:i" }}</td>
+  <td>{{ e.tenant_name }}</td><td>{{ e.assistant_name }}</td>
+  <td><a href="{% url 'verwaltung:monat' e.tenant_id e.version.employment_id e.version.year e.version.month %}">{{ e.version.month }}/{{ e.version.year }}</a></td>
+  <td><a href="{% url 'verwaltung:system_archiv_version' e.version.id %}">Version {{ e.version.version }}</a></td>
+</tr>{% empty %}<tr><td colspan="5" class="klein">Noch keine Abrechnung freigegeben.</td></tr>{% endfor %}
+</table>
+{% endblock %}

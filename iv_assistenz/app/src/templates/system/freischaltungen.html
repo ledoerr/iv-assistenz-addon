@@ -1,0 +1,6 @@
+{% extends "system/basis.html" %}
+{% block seitentitel %}Freischaltungen{% endblock %}
+{% block seite %}
+<h1>Protokoll der Freischaltungen</h1>
+{% include "system/_freischaltungen.html" with eintraege=eintraege mit_mandant=True %}
+{% endblock %}

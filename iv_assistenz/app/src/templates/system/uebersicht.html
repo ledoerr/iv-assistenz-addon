@@ -1,0 +1,49 @@
+{% extends "system/basis.html" %}{% load chf %}
+{% block seite %}
+<p class="aktionen"><a class="knopf" href="{% url 'verwaltung:mandant_neu' %}">Mandant anlegen</a></p>
+{% if disability_insurance %}<p class="klein">IV-Ansätze gültig ab {{ disability_insurance.valid_from|date:"d.m.Y" }}: Stunde {{ disability_insurance.hour_standard|chf }} / {{ disability_insurance.hour_special|chf }}, Nacht {{ disability_insurance.night|chf }}</p>{% else %}<p class="fehler">Keine gültigen IV-Ansätze.</p>{% endif %}
+
+<h2>Mandanten</h2>
+<p class="klein">Daten eines Mandanten sehen und ändern Sie nur während einer Freischaltung (SEC-07).</p>
+<div style="overflow-x:auto"><table>
+<tr><th>Betreute Person</th><th>Status</th><th>Verwaltung</th><th>Zugriff</th><th></th></tr>
+{% for x in mandanten %}{% with m=x.tenant %}<tr>
+  <td>{% if x.elevation %}<a href="{% url 'verwaltung:cockpit' m.id %}">{{ m.full_name }}</a>{% else %}{{ m.full_name }}{% endif %}
+    {% if x.urgent_tasks %}<span class="marke pruefen">{{ x.urgent_tasks }}</span>{% endif %}</td>
+  <td>{% if m.active %}aktiv{% else %}<span class="klein">inaktiv</span>{% endif %}</td>
+  <td>{% if m.has_administration %}<span class="klein">zugeordnet</span>{% else %}<a class="knopf hell" href="{% url 'verwaltung:erste_verwaltung' m.id %}">zuordnen</a>{% endif %}</td>
+  <td>{% if x.elevation %}<form method="post" action="{% url 'verwaltung:freischaltung_beenden' x.elevation.id %}" style="display:inline">{% csrf_token %}
+      <span class="marke daten">bis {{ x.elevation.expires_at|date:"H:i" }}</span> <button class="klein hell">beenden</button></form>
+    {% else %}<a class="knopf hell" href="{% url 'verwaltung:freischalten' m.id %}">Freischalten</a>{% endif %}</td>
+  <td>{% include "system/loeschen.html" with kind="insured_person" pk=m.id %}</td>
+</tr>{% endwith %}{% endfor %}
+</table></div>
+
+<h2>Assistenzpersonen</h2>
+<p class="klein">Personendaten und aktiv/inaktiv über eine Anstellung, mit einem weiteren Mandanten verknüpfen dort unter
+«Assistenz» → «Bestehende Person anstellen» (MAN-08); beides mit Freischaltung des Mandanten.</p>
+<table>
+<tr><th>Person</th><th>Anstellungen</th><th></th></tr>
+{% for p in personen %}<tr>
+  <td>{{ p.full_name }}{% if not p.active %} <span class="klein">inaktiv</span>{% endif %}</td>
+  <td>{% for a in p.employments %}{% if a.tenant_id in freigeschaltet %}<a href="{% url 'verwaltung:anstellung' a.tenant_id a.id %}">{{ a.tenant_name }}</a>{% else %}{{ a.tenant_name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="klein">keine</span>{% endfor %}</td>
+  <td>{% include "system/loeschen.html" with kind="assistant" pk=p.id %}</td>
+</tr>{% endfor %}
+</table>
+
+<h2>Angehörige</h2>
+<p class="klein">Mit einem weiteren Mandanten verknüpfen dort unter «Personen» → «Bestehende Person zuordnen» (MAN-08, mit
+Freischaltung).</p>
+<table>
+<tr><th>Person</th><th>Mandanten</th><th>Status</th><th></th></tr>
+{% for p in relative %}<tr>
+  <td>{{ p.full_name }} <span class="klein">{{ p.email }}</span></td>
+  <td>{% for m in p.tenants %}{% if m.id in freigeschaltet %}<a href="{% url 'verwaltung:personen' m.id %}">{{ m.full_name }}</a>{% else %}{{ m.full_name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="klein">keine</span>{% endfor %}</td>
+  <td><form method="post" action="{% url 'verwaltung:angehoerige_aktiv' p.id %}" style="display:inline">{% csrf_token %}
+    {% if p.active %}aktiv <input type="hidden" name="aktiv" value="0"><button class="klein hell">sperren</button>
+    {% else %}<span class="klein">inaktiv</span> <input type="hidden" name="aktiv" value="1"><button class="klein hell">freigeben</button>{% endif %}</form></td>
+  <td>{% include "system/loeschen.html" with kind="relative" pk=p.id %}</td>
+</tr>{% endfor %}
+</table>
+<p class="klein">Endgültig löschen geht nur ohne Bewegungsdaten (Einsätze, Monate, Aufenthalte, HE-Quartale); sonst auf inaktiv setzen.</p>
+{% endblock %}

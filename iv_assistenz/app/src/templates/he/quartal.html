@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% load chf %}
+{% block title %}Aufenthalte Q{{ quarter }} {{ year|stringformat:"d" }}{% endblock %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<div class="navi">
+  <a class="knopf hell" href="{% url 'he:quartal' beneficiary.id vor.0 vor.1 %}">‹</a>
+  <h1 style="margin:0">Q{{ quarter }} {{ year|stringformat:"d" }}</h1>
+  <a class="knopf hell" href="{% url 'he:quartal' beneficiary.id nach.0 nach.1 %}">›</a>
+</div>
+<p>Aufenthaltsorte von <strong>{{ beneficiary.full_name }}</strong>.
+{% if ansicht.status.submitted %}<span class="status freigegeben">eingereicht {{ ansicht.status.submitted_on|date:"d.m.Y" }}</span>{% endif %}</p>
+<p class="klein">Alle Nächte ohne Eintrag gelten als «zu Hause». Erfassen Sie nur Nächte an einem anderen Ort (Spital, Schule/Internat, Heim …). Eine Nacht kann nur an einem Ort sein.</p>
+
+{% if fehler %}<div class="meldung error">{{ fehler }}</div>{% endif %}
+{% if ansicht.nights_by_location is not None %}<div class="karte">
+<table>
+<tr><th>Ort</th><th class="zahl">Nächte</th></tr>
+{% for location, nights in ansicht.nights_by_location %}<tr><td>{{ location }}</td><td class="zahl">{{ nights }}</td></tr>{% endfor %}
+<tr><th>Total</th><th class="zahl">{{ ansicht.nights }}</th></tr>
+</table>
+{% if administration %}<p style="margin-bottom:0"><a class="knopf" href="{% url 'verwaltung:he_quartal' beneficiary.id year quarter %}">Abrechnung für das IV-Formular</a></p>{% endif %}
+</div>{% endif %}
+
+<div class="aktionen">{% for m, name in monate %}<a class="knopf{% if not forloop.first %} hell{% endif %}" href="{% url 'he:monat' beneficiary.id year m %}">{{ name }}</a>{% endfor %}</div>
+<p class="klein">Pro Monat jede Nacht wählen – oder unten einen längeren Aufenthalt mit von/bis erfassen.
+  Wiederkehrend (z. B. jede Schulwoche Mi und Do im Internat): <a href="{% url 'he:muster' beneficiary.id %}?next={{ request.path|urlencode }}">Ort nach Muster ›</a></p>
+{% if administration %}<p><a class="knopf" href="{% url 'he:planung_quartal' beneficiary.id year quarter %}">Q{{ quarter }} im Kalender eintragen (Ort und Betreuung)</a></p>{% endif %}
+<p><a href="{% url 'he:planung' beneficiary.id year monate.0.0 %}">Planung der Nachtwachen ›</a> ·
+  <a href="{% url 'he:planung_jahr_aktuell' beneficiary.id %}">Jahresübersicht ›</a></p>
+
+{% if form %}<div class="karte"><h2 style="margin-top:0">Abwesenheit erfassen</h2>{% include "he/_aufenthalt_form.html" %}</div>
+{% elif gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt. Eine Korrektur öffnet die Verwaltung auf der HE-Seite des Quartals.</div>{% endif %}
+
+<h2>Erfasste Aufenthalte</h2>
+{% for a in stays %}
+<div class="einsatz">
+  {% if not gesperrt %}<a href="{% url 'he:bearbeiten' a.id %}">{% else %}<span style="flex:1">{% endif %}
+    <strong>{{ a.location_name }}</strong> · {{ a.start|date:"D d.m." }} bis {{ a.end|date:"D d.m.Y" }} · {{ a.nights }} Nächte
+    {% if a.remark %}<br><span class="klein">{{ a.remark }}</span>{% endif %}
+  {% if not gesperrt %}</a>{% else %}</span>{% endif %}
+</div>
+{% empty %}<p class="klein">Keine Abwesenheiten in diesem Quartal: alle Nächte zu Hause.</p>{% endfor %}
+{% endblock %}

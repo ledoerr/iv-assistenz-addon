@@ -1,0 +1,109 @@
+{% extends "base.html" %}{% load planung %}
+{% block title %}Jahresübersicht {{ ansicht.label }}{% endblock %}
+{% block mainklasse %}jahr{% endblock %}
+{% block inhalt %}
+{% if weiter %}<p><a href="{{ weiter }}">‹ zurück</a></p>{% endif %}
+<div class="navi">
+  <a class="knopf hell" aria-label="vorheriges Schuljahr" href="{% url 'he:planung_jahr' beneficiary.id ansicht.previous %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">‹</a>
+  <h1 style="margin:0;font-size:1.3rem;text-align:center">Schuljahr {{ ansicht.label }}</h1>
+  <a class="knopf hell" aria-label="nächstes Schuljahr" href="{% url 'he:planung_jahr' beneficiary.id ansicht.next %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">›</a>
+</div>
+<p class="klein">{{ beneficiary.full_name }} · Nächte Juli bis Juni. Gezählt werden nur erfasste Nachtwachen;
+bei NW und Ang. steht dahinter grau der geplante Wert (erfasst/geplant). Monat antippen = Monatsansicht{% if ansicht.editable %} und Planung{% endif %}.
+<a href="{% url 'he:planung_jahr_pdf' beneficiary.id ansicht.start_year %}">PDF zum Ausdrucken</a></p>
+<p class="klein">Quartal im Kalender{% if ansicht.editable %} planen{% endif %}:
+  <a href="{% url 'he:planung_quartal' beneficiary.id ansicht.start_year 3 %}">Q3 {{ ansicht.start_year|stringformat:"d" }}</a> ·
+  <a href="{% url 'he:planung_quartal' beneficiary.id ansicht.start_year 4 %}">Q4 {{ ansicht.start_year|stringformat:"d" }}</a> ·
+  <a href="{% url 'he:planung_quartal' beneficiary.id ansicht.next 1 %}">Q1 {{ ansicht.next|stringformat:"d" }}</a> ·
+  <a href="{% url 'he:planung_quartal' beneficiary.id ansicht.next 2 %}">Q2 {{ ansicht.next|stringformat:"d" }}</a></p>
+
+<table class="jahrestabelle">
+  <thead><tr>
+    <th scope="col">Monat</th>
+    <th scope="col" class="zahl"><abbr title="Heim, Institution, Internat">Heim</abbr></th>
+    <th scope="col" class="zahl">Spital</th>
+    <th scope="col" class="zahl"><abbr title="zu Hause">Hause</abbr></th>
+    <th scope="col" class="zahl"><abbr title="davon mit Nachtwache (erfasst/geplant)">NW</abbr></th>
+    <th scope="col" class="zahl"><abbr title="davon durch Angehörige, ohne Nachtwache (erfasst/geplant)">Ang.</abbr></th>
+  </tr></thead>
+  <tbody>
+  {% for m in ansicht.months %}
+    <tr{% if m.year == aktueller_monat.0 and m.month == aktueller_monat.1 %} class="jetzt" aria-current="date"{% endif %}>
+      <th scope="row"><a href="{% url 'he:planung' beneficiary.id m.year m.month %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}" title="{{ m.label }}">{{ m.short_label }}</a>{% if m.totals.notices %} <span class="abw" title="{{ m.totals.notices }} Nächte mit Abweichung oder Hinweis">⚠{{ m.totals.notices }}</span>{% endif %}</th>
+      <td class="zahl">{{ m.totals.care_home }}</td>
+      <td class="zahl">{{ m.totals.hospital }}</td>
+      <td class="zahl">{{ m.totals.home }}</td>
+      <td class="zahl">{{ m.totals.with_night_shift }}<span class="plan">/{{ m.totals.planned_with_night_shift }}</span></td>
+      <td class="zahl">{{ m.totals.by_relatives }}<span class="plan">/{{ m.totals.planned_by_relatives }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr>
+    <th scope="row">Schuljahr</th>
+    <th class="zahl">{{ ansicht.total.care_home }}</th>
+    <th class="zahl">{{ ansicht.total.hospital }}</th>
+    <th class="zahl">{{ ansicht.total.home }}</th>
+    <th class="zahl">{{ ansicht.total.with_night_shift }}<span class="plan">/{{ ansicht.total.planned_with_night_shift }}</span></th>
+    <th class="zahl">{{ ansicht.total.by_relatives }}<span class="plan">/{{ ansicht.total.planned_by_relatives }}</span></th>
+  </tr></tfoot>
+</table>
+<p class="klein">Heim = Heim, Institution, Internat (alle Orte ausser zu Hause und Spital) · Heim + Spital + zu Hause =
+Tage ({{ ansicht.total.days }}) · NW = zu Hause mit Nachtwache · Ang. = zu Hause durch Angehörige, jeweils erfasst/geplant ·
+⚠ = Nächte mit Abweichung (geplant, aber nicht erfasst) oder Hinweis (Nachtwache nicht zu Hause, noch nicht bestätigt).</p>
+
+<div class="zweispaltig">
+<table>
+  <tr><th scope="col">Ort</th><th scope="col" class="zahl">Nächte</th></tr>
+  {% for location, count in ansicht.by_location %}<tr><td>{% if location.abbreviation %}<strong>{{ location.abbreviation }}</strong> {% endif %}{{ location.name }}</td><td class="zahl">{{ count }}</td></tr>{% endfor %}
+</table>
+<table>
+  <tr><th scope="col">Nachtwachen</th><th scope="col" class="zahl">erfasst<span class="plan">/geplant</span></th></tr>
+  {% for abbreviation, name, planned, count in ansicht.by_assistant %}<tr><td><strong>{{ abbreviation }}</strong> {{ name }}</td><td class="zahl">{{ count }}<span class="plan">/{{ planned }}</span></td></tr>
+  {% empty %}<tr><td colspan="2" class="klein">Keine geplanten oder erfassten Nachtwachen.</td></tr>{% endfor %}
+</table>
+</div>
+
+<section class="raster" aria-label="Alle Nächte des Schuljahres">
+<h2>Alle Nächte</h2>
+<p class="klein">Pro Nacht: Ort (grau, leer = zu Hause) und Nachtwache – <strong>fett</strong> = erfasst, (in Klammern) = nur geplant, ✎ = Bemerkung (Maus darüber), ⚠ = Abweichung, F und gelb = Schulferien.</p>
+<table>
+  <thead><tr><th scope="col">Tag</th>{% for m in ansicht.months %}<th scope="col"><a href="{% url 'he:planung' beneficiary.id m.year m.month %}">{{ m.short_label }}</a></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for day, cells in ansicht.grid %}<tr><th scope="row">{{ day }}</th>
+    {% for c in cells %}{% if c %}<td class="{% if c.night.day.weekday >= 5 %}we{% endif %}{% if c.night.day == ansicht.today %} heute{% endif %}{% if c.holiday %} ferien{% endif %}" title="{{ c.night.day|date:'D d.m.Y' }}: {{ c.location.name }}{% if c.holiday %} · {{ c.holiday }}{% endif %}{% for d in c.night.deviations %} · {{ d }}{% endfor %}{% if c.night.hint %} · {{ c.night.hint }}{% endif %}{% if c.remark %} · {{ c.remark }}{% endif %}"><span class="wt">{{ c.night.day|date:"D"|slice:":2" }}</span>{% if c.holiday %}<span class="f">F</span>{% endif %}{% if not c.night.at_home %}<span class="ortchip ort voll {{ c.location|ortfarbe }}">{{ c.location.abbreviation|default:c.location.name|slice:":2" }}</span>{% endif %}{% if c.shift %}{% if c.planned_only %}<span class="geplant">({{ c.shift }})</span>{% else %}<strong>{{ c.shift }}</strong>{% endif %}{% endif %}{% if c.remark %}<span class="geplant">✎</span>{% endif %}{% if c.night.needs_attention %}<span class="abw">⚠</span>{% endif %}</td>{% else %}<td class="leer"></td>{% endif %}{% endfor %}
+  </tr>{% endfor %}
+  </tbody>
+</table>
+</section>
+<style>
+  span.plan { color:#6b7280; font-weight:400; font-size:.85em; }
+  main.jahr { max-width:520px; }
+  .jahrestabelle { margin-bottom:.5rem; }
+  .jahrestabelle th, .jahrestabelle td { padding:.55rem .25rem; font-size:.95rem; }
+  .jahrestabelle a { display:inline-block; min-height:2.75rem; line-height:2.75rem; font-weight:600; }
+  .jahrestabelle tr.jetzt { outline:3px solid var(--blau); outline-offset:-3px; }
+  .jahrestabelle tfoot th { border-top:2px solid #111; }
+  .abw { color:var(--rot); font-size:.85rem; white-space:nowrap; }
+  .zweispaltig { display:grid; gap:1rem; margin:1rem 0; }
+  .raster { display:none; }
+  .ortchip { display:inline-block; min-width:1.6rem; text-align:center; padding:0 .2rem; border-width:1px;
+             font-size:.8rem; margin-right:.15rem; }
+  .geplant { font-style:italic; color:#4b5563; }
+  @media (min-width: 700px) { main.jahr { max-width:960px; } .zweispaltig { grid-template-columns:1fr 1fr; } }
+  @media (min-width: 1200px) {
+    main.jahr { max-width:1500px; }
+    .jahrestabelle, .zweispaltig, .jahrestabelle + p { max-width:960px; }
+    .raster { display:block; }
+    .raster table { table-layout:fixed; font-size:.8rem; }
+    .raster th, .raster td { padding:.15rem .2rem; white-space:nowrap; overflow:hidden; }
+    .raster thead th:first-child, .raster tbody th { width:2.2rem; }
+    .raster td.we { background:var(--grau); }
+    .raster td.ferien { background:#fef3c7; } .raster td.ferien.we { background:#fde68a; }
+    .raster .f { color:#92400e; font-weight:700; font-size:.7rem; margin-right:.1rem; }
+    .raster td.heute { outline:2px solid var(--blau); outline-offset:-2px; }
+    .raster td.leer { background:repeating-linear-gradient(45deg, #fff, #fff 4px, var(--grau) 4px, var(--grau) 8px); }
+    .raster .wt { color:#6b7280; display:inline-block; width:1.3rem; }
+  }
+</style>
+{% include "planung/_farben.html" %}
+{% endblock %}

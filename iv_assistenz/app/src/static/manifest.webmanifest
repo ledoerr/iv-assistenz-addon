@@ -1,0 +1,9 @@
+{
+  "name": "IV-Assistenz Zeiterfassung",
+  "short_name": "Assistenz",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f4e79",
+  "lang": "de-CH"
+}

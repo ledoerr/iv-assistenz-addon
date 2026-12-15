@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f4e79">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <title>{% block title %}IV-Assistenz{% endblock %}</title>
+  <style>
+    :root { --blau:#1f4e79; --grau:#f3f4f6; --rand:#d1d5db; --gruen:#15803d; --rot:#b91c1c; }
+    * { box-sizing: border-box; }
+    body { margin:0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:#111827; background:#fff; }
+    header { background:var(--blau); color:#fff; padding:.7rem 1rem; display:flex; justify-content:space-between; align-items:center; }
+    header a { color:#fff; text-decoration:none; }
+    main { max-width: 960px; margin: 0 auto; padding: 1rem; }
+    .schmal { max-width: 520px; }
+    h1 { font-size:1.35rem; margin:.2rem 0 1rem; } h2 { font-size:1.1rem; margin:1.4rem 0 .6rem; }
+    .karte { background:var(--grau); border-radius:10px; padding:1rem; margin-bottom:1rem; }
+    label { display:block; font-weight:600; margin:.6rem 0 .25rem; }
+    input[type=date], input[type=number], input[type=email], input[type=text], input[type=password], select, textarea {
+      width:100%; font-size:1.1rem; padding:.6rem; border:1px solid var(--rand); border-radius:8px; background:#fff; }
+    .schalter { display:flex; align-items:center; gap:.6rem; font-size:1.1rem; margin:.8rem 0; }
+    .schalter input { width:1.5rem; height:1.5rem; }
+    button, .knopf { display:inline-block; font-size:1.05rem; padding:.65rem 1.1rem; border-radius:8px; border:0;
+      background:var(--blau); color:#fff; text-decoration:none; cursor:pointer; }
+    button.breit { width:100%; margin-top:.8rem; font-size:1.15rem; padding:.85rem; }
+    .knopf.hell, button.hell { background:#fff; color:var(--blau); border:1px solid var(--blau); }
+    button.gefahr { background:var(--rot); }
+    .dauer { display:flex; align-items:center; gap:.5rem; }
+    .dauer input[type=text] { width:5.5rem; text-align:right; font-size:1.25rem; }
+    .chips { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.4rem; }
+    .chips button { background:#fff; color:var(--blau); border:1px solid var(--blau); padding:.45rem .8rem; }
+    .meldung { padding:.7rem 1rem; border-radius:8px; margin-bottom:.8rem; background:#e0f2fe; }
+    .meldung.success { background:#dcfce7; } .meldung.error { background:#fee2e2; }
+    table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:.45rem .4rem; border-bottom:1px solid var(--rand); }
+    td.zahl, th.zahl { text-align:right; font-variant-numeric: tabular-nums; }
+    .status { font-size:.85rem; padding:.15rem .5rem; border-radius:99px; background:#e5e7eb; white-space:nowrap; }
+    .status.eingereicht { background:#fef3c7; } .status.freigegeben { background:#dcfce7; }
+    .navi { display:flex; justify-content:space-between; align-items:center; margin-bottom:.5rem; }
+    .summen { display:flex; gap:1.5rem; font-size:1.1rem; } .summen b { font-size:1.4rem; }
+    .fehler, .errorlist { color:var(--rot); } .klein { font-size:.85rem; color:#4b5563; }
+    .einsatz { display:flex; justify-content:space-between; align-items:center; padding:.55rem 0; border-bottom:1px solid var(--rand); }
+    .einsatz a { text-decoration:none; color:inherit; flex:1; }
+    .mandantkopf { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem;
+      border-bottom:2px solid var(--blau); padding-bottom:.4rem; margin-bottom:1rem; }
+    .mandantkopf .name { font-size:1.2rem; font-weight:700; }
+    .mandantkopf select { width:auto; font-size:1rem; padding:.3rem .5rem; }
+    .reiter { display:flex; flex-wrap:wrap; gap:.2rem; }
+    .reiter a { padding:.35rem .7rem; border-radius:8px 8px 0 0; text-decoration:none; color:var(--blau); }
+    .reiter a.aktiv { background:var(--blau); color:#fff; }
+    .pendenz { display:flex; justify-content:space-between; gap:1rem; padding:.5rem 0; border-bottom:1px solid var(--rand); }
+    .pendenz a { text-decoration:none; color:inherit; flex:1; }
+    .marke { font-size:.75rem; padding:.1rem .45rem; border-radius:99px; background:#e5e7eb; white-space:nowrap; }
+    .marke.pruefen { background:#fef3c7; } .marke.he { background:#e0f2fe; } .marke.daten { background:#fee2e2; }
+    .kacheln { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:1rem; }
+    .kacheln > * { min-width:0; }
+    .karte td, .karte th { overflow-wrap:anywhere; }
+    .kacheln a.karte { display:block; text-decoration:none; color:inherit; }
+    .aktionen { display:flex; flex-wrap:wrap; gap:.5rem; margin:.5rem 0 1rem; }
+    body.freigeschaltet::after { content:""; position:fixed; inset:0; border:6px solid var(--rot); pointer-events:none; z-index:1000; }
+    .freischaltung { background:var(--rot); color:#fff; padding:.5rem 1rem; display:flex; flex-wrap:wrap; gap:.5rem 1rem;
+      align-items:center; justify-content:center; font-size:.95rem; }
+    .freischaltung form { display:inline; } .freischaltung button { background:#fff; color:var(--rot); padding:.2rem .6rem; font-size:.9rem; }
+    footer.version { max-width: 960px; margin: 2rem auto 1rem; padding: 0 1rem; font-size: .75rem; color: #777; text-align: center; }
+  </style>
+</head>
+{% with aktive_freischaltungen=freischaltungen %}<body{% if aktive_freischaltungen %} class="freigeschaltet"{% endif %}>
+<header>
+  <a href="/"><strong>IV-Assistenz</strong></a>
+  {% if user.is_authenticated %}
+  <span><a href="{% url 'konto:mein' %}" class="konto" title="Mein Konto">{{ user.get_full_name|default:user.email }}</a> · {% if zugang_verwaltung %}<a href="{% url 'verwaltung:start' %}">Verwaltung</a> · {% endif %}{% if user.is_superuser %}<a href="{% url 'verwaltung:system' %}">System</a> · {% endif %}
+  <form method="post" action="{% url 'konto:abmelden' %}" style="display:inline">{% csrf_token %}<button style="background:none;padding:0;font-size:1rem">Abmelden</button></form></span>
+  {% endif %}
+</header>
+{% if aktive_freischaltungen %}<div class="freischaltung" role="status">
+  <strong>Freigeschaltet</strong>
+  {% for e in aktive_freischaltungen %}<span>{{ e.tenant_name }} bis {{ e.expires_at|date:"H:i" }}
+    <form method="post" action="{% url 'verwaltung:freischaltung_beenden' e.id %}">{% csrf_token %}<button>Beenden</button></form></span>{% endfor %}
+</div>{% endif %}
+<main class="{% block mainklasse %}{% endblock %}">
+  {% for message in messages %}<div class="meldung {{ message.tags }}">{{ message }}</div>{% endfor %}
+  {% block inhalt %}{% endblock %}
+</main>
+<footer class="version">IV-Assistenz Version {{ app_version }}</footer>
+</body>{% endwith %}
+</html>

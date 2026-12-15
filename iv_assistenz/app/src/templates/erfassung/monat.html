@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% load chf date_extras %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<div class="navi">
+  <a class="knopf hell" href="{% url 'erfassung:monat' employment.id vor.year vor.month %}">‹</a>
+  <h1 style="margin:0">{{ m.label }}</h1>
+  {% if nach_erlaubt %}<a class="knopf hell" href="{% url 'erfassung:monat' employment.id nach.year nach.month %}">›</a>{% else %}<span style="width:2.5rem"></span>{% endif %}
+</div>
+<p>Für <strong>{{ employment.tenant_name }}</strong>{% if mehrere %} · <a href="{% url 'erfassung:aktuell' %}">wechseln</a>{% endif %} · <a href="{% url 'erfassung:dokumente' %}">Meine Abrechnungen</a></p>
+<p><span class="status {{ m.status }}">{{ m.status_label }}</span>
+{% if m.confirmed_at %} <span class="klein">bestätigt am {{ m.confirmed_at|date:"d.m.Y H:i" }}</span>{% endif %}</p>
+{% if ansicht.before_recording %}<div class="meldung">{{ ansicht.describe_lock }}</div>{% endif %}
+{% if m.rejection_reason %}<div class="meldung error">Zurückgewiesen: {{ m.rejection_reason }}</div>{% endif %}
+
+<div class="karte summen"><div>Stunden<br><b>{{ ansicht.hours|zahl }}</b></div>{% if employment.night_shifts or ansicht.nights %}<div>Nächte<br><b>{{ ansicht.nights }}</b></div>{% endif %}</div>
+{% if naechste %}<div class="karte"><strong>Nächste geplante Nachtwachen</strong> (Planung der Verwaltung)<br>
+  {% for p in naechste %}{{ p.day|date:"D d.m." }}{% if p.remark %} ({{ p.remark }}){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+{% elif ansicht.planned_nights %}<div class="karte"><strong>Geplante Nachtwachen</strong> (Planung der Verwaltung)<br>
+  {% for p in ansicht.planned_nights %}{{ p.day|date:"D d.m." }}{% if p.remark %} ({{ p.remark }}){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+
+{% if ansicht.suggestions %}<div class="karte vorschlaege"><h2 style="margin-top:0">Geplante Nachtwachen bestätigen</h2>
+  <p class="klein">Diese Nächte sind geplant, aber noch nicht erfasst. Bestätigen erfasst die Nachtwache; Stunden am Morgen danach werden als Einsatz am Folgetag gespeichert.</p>
+  {% for p in ansicht.suggestions %}
+  <form method="post" class="vorschlag" action="{% url 'erfassung:vorschlag' employment.id p.day.year p.day.month p.day.day %}">{% csrf_token %}
+    <strong>Nacht {{ p.day|date:"D d.m." }} auf {{ p.day|add_days|date:"d.m." }}</strong>{% if p.remark %}<br><span class="klein">✎ {{ p.remark }}</span>{% endif %}
+    <label for="morgen_{{ p.day.day }}_0">{{ vorschlag_form.morning_hours.label }}</label>
+    <div class="dauer"><input type="text" class="dauer-h" name="morning_hours_0" id="morgen_{{ p.day.day }}_0" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Stunden"><span>h</span><input type="text" class="dauer-m" name="morning_hours_1" id="morgen_{{ p.day.day }}_1" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Minuten"><span>min</span></div>
+    <div class="knoepfe"><button name="confirm" value="1">✓ Bestätigen</button><button class="hell" name="dismiss" value="1">Verwerfen</button></div>
+  </form>
+  {% endfor %}
+</div>
+<style>.vorschlag { padding:.6rem 0; border-top:1px solid var(--rand); } .vorschlag .knoepfe { display:flex; gap:.5rem; margin-top:.4rem; }
+  .vorschlag .knoepfe button { flex:1; min-height:2.75rem; }</style>{% endif %}
+
+{% if form %}<div class="karte"><h2 style="margin-top:0">Einsatz erfassen</h2>{% include "erfassung/_form.html" %}</div>{% endif %}
+
+<h2>Erfasste Einsätze</h2>
+{% for e in shifts %}
+<div class="einsatz">
+  {% if bearbeitbar %}<a href="{% url 'erfassung:bearbeiten' e.id %}">{% else %}<span style="flex:1">{% endif %}
+    <strong>{{ e.date|date:"D d.m." }}</strong> · {% if e.hours %}{{ e.hours|dauer }}{% endif %}{% if e.hours and e.night_shift %} + {% endif %}{% if e.night_shift %}Nacht auf {{ e.date|add_days|date:"d.m." }}{% endif %}
+    {% if e.remark %}<br><span class="klein">{{ e.remark }}</span>{% endif %}
+  {% if bearbeitbar %}</a>{% else %}</span>{% endif %}
+</div>
+{% empty %}<p class="klein">Noch keine Einsätze in diesem Monat.</p>{% endfor %}
+
+{% if bearbeitbar and shifts %}
+<div class="karte" style="margin-top:1.2rem">
+  <h2 style="margin-top:0">Monat einreichen</h2>
+  <form method="post" action="{% url 'erfassung:einreichen' employment.id m.year m.month %}">{% csrf_token %}
+    <div class="schalter" style="align-items:flex-start">{{ einreichen_form.confirmation }}<label for="id_confirmation" style="margin:0;font-weight:400">{{ einreichen_form.confirmation.label }}</label></div>
+    <button class="breit">Einreichen und bestätigen</button>
+  </form>
+  <p class="klein">Danach sind keine Änderungen mehr möglich. Die Bestätigung ersetzt die Unterschrift auf dem Rapport.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="refresh" content="3600">
+  <title>Anmelden mit QR-Code</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: .8rem; background: #fff; color: #111; }
+    h1 { font-size: 1.1rem; margin: 0 0 .6rem; font-weight: 600; }
+    .codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .8rem; }
+    figure { margin: 0; text-align: center; border: 1px solid #ddd; border-radius: 8px; padding: .5rem; }
+    figure svg { width: 100%; height: auto; max-width: 14rem; }
+    figcaption { font-weight: 600; margin-top: .2rem; }
+    p { font-size: .85rem; color: #555; }
+  </style>
+</head>
+<body>
+<h1>Anmelden: QR-Code mit dem Handy scannen</h1>
+{% if codes %}<div class="codes">
+{% for c in codes %}<figure>{{ c.svg|safe }}<figcaption>{{ c.full_name }}</figcaption></figure>
+{% endfor %}</div>
+<p>Der Code öffnet eine Seite, die einen Login-Link an Ihre E-Mail-Adresse schickt.</p>
+{% else %}<p>Keine aktiven Assistenzpersonen.</p>{% endif %}
+</body>
+</html>

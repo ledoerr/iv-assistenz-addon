@@ -1,0 +1,9 @@
+{% extends "verwaltung/basis.html" %}
+{% block seitentitel %}Einsatz{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:monat' insured_person.id employment.id m.year m.month %}">‹ {{ employment.full_name }}, {{ m.label }}</a></p>
+<h1>{% if shift %}Einsatz bearbeiten{% else %}Einsatz erfassen{% endif %} <span class="klein">{{ employment.full_name }}</span></h1>
+<div class="karte" style="max-width:32rem">{% include "erfassung/_form.html" %}</div>
+{% if shift %}<form method="post" action="{% url 'verwaltung:einsatz_loeschen' insured_person.id employment.id shift.id %}">{% csrf_token %}
+<button class="gefahr" onclick="return confirm('Einsatz löschen?')">Einsatz löschen</button></form>{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "system/basis.html" %}
+{% block seitentitel %}Datenexport{% endblock %}
+{% block seite %}
+<h1>Datenexport</h1>
+<p class="klein">Vollständige Sicherung zum Mitnehmen (AUS-05). Beide Dateien enthalten die Daten <strong>aller
+Mandanten</strong>, darunter Lohn-, AHV- und Gesundheitsdaten: nur verschlüsselt aufbewahren und nicht weitergeben.
+Den Export eines einzelnen Mandanten lädt dessen Verwaltung unter «Einstellungen» herunter.</p>
+<div class="karte"><h2 style="margin-top:0">Alle Mandanten als ZIP</h2>
+<p class="klein">Alle Tabellen als CSV (öffnen in Excel) und JSON, dazu alle archivierten PDFs und das Protokoll
+der Freischaltungen. Logins ohne Passwörter und ohne zweiten Faktor. <em>LIESMICH.txt</em> im ZIP beschreibt
+Tabellen und Spalten.</p>
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:system_datenexport_zip' %}">ZIP herunterladen</a></p></div>
+<div class="karte"><h2 style="margin-top:0">Datenbankdatei</h2>
+<p class="klein">Konsistente Kopie der SQLite-Datei, auch während des Betriebs. Enthält zusätzlich die
+Passwort-Hashes und die Geheimnisse des zweiten Faktors. Lesbar mit jedem SQLite-Programm (z. B. «DB Browser for
+SQLite»); die PDFs liegen nicht in der Datenbank, sondern im Archivverzeichnis.</p>
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:system_datenbank' %}">Datenbank herunterladen</a></p></div>
+<p class="klein">Läuft die App nicht, liegen Datenbank (<code>iv_assistenz.sqlite3</code>) und PDFs
+(<code>archiv/</code>) als gewöhnliche Dateien im Datenverzeichnis und in jedem Backup; Format siehe
+<code>docs/datenexport.md</code>.</p>
+{% endblock %}

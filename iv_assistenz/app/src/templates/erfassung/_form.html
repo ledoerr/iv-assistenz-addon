@@ -1,0 +1,25 @@
+{% load chf %}<form method="post" {% if aktion %}action="{{ aktion }}"{% endif %}>{% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="id_date">Datum</label>{{ form.date }}{{ form.date.errors }}
+  <label for="id_hours_0">Assistenzstunden</label>{{ form.hours }}{{ form.hours.errors }}
+  <div class="chips minuten" aria-label="Minuten"><button type="button" data-minuten="0">:00</button><button type="button" data-minuten="15">:15</button><button type="button" data-minuten="30">:30</button><button type="button" data-minuten="45">:45</button></div>
+  <div class="klein" style="margin-top:.6rem">Schnellwahl (häufigste Eingaben)</div>
+  <div class="chips">{% for s in schnellwahl %}<button type="button" data-stunden="{{ s|zahl }}">{{ s|dauer }}</button>{% endfor %}</div>
+  {% if form.night_shift %}<div class="schalter">{{ form.night_shift }}<label for="id_night_shift" id="nacht_label" style="margin:0">{{ form.night_shift.label }}</label></div>{{ form.night_shift.errors }}{% endif %}
+  {% if form.morning_hours %}<div id="morgen">
+    <label for="id_morning_hours_0">{{ form.morning_hours.label }}</label>{{ form.morning_hours }}{{ form.morning_hours.errors }}
+    <div class="klein">{{ form.morning_hours.help_text }}</div></div>
+  <script>
+    (function(){var n=document.getElementById('id_night_shift'),m=document.getElementById('morgen');
+      function u(){m.style.display=n.checked?'block':'none';} n.addEventListener('change',u); u();})();
+  </script>{% endif %}
+  {% if form.night_shift %}<script>
+    (function(){var d=document.getElementById('id_date'),l=document.getElementById('nacht_label');
+      function f(x){return ('0'+x.getDate()).slice(-2)+'.'+('0'+(x.getMonth()+1)).slice(-2)+'.';}
+      function u(){if(!d.value)return;var a=new Date(d.value+'T12:00:00'),b=new Date(a.getTime()+864e5);
+        l.textContent='Nachtwache vom '+f(a)+' auf '+f(b);} d.addEventListener('change',u); u();})();
+  </script>{% endif %}
+  {% include "erfassung/_dauer_js.html" %}
+  <label for="id_remark">Bemerkung</label>{{ form.remark }}
+  <button class="breit">Speichern</button>
+</form>

@@ -1,0 +1,129 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}HE Q{{ quarter }} {{ year|stringformat:"d" }}{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:he' insured_person.id %}">‹ Quartale</a></p>
+<div class="navi">
+  <a class="knopf hell" href="{% url 'verwaltung:he_quartal' insured_person.id vor.0 vor.1 %}">‹</a>
+  <h1 style="margin:0">HE Q{{ quarter }} {{ year|stringformat:"d" }}
+    {% if status.submitted %}<span class="status freigegeben">eingereicht {{ status.submitted_on|date:"d.m.Y" }} · V{{ status.version }}</span>{% elif status.reopened %}<span class="status eingereicht">Korrektur offen</span>{% endif %}</h1>
+  <a class="knopf hell" href="{% url 'verwaltung:he_quartal' insured_person.id nach.0 nach.1 %}">›</a>
+</div>
+
+<h2>Aufenthalte</h2>
+<p class="klein">Nächte ohne Eintrag gelten als «zu Hause». Eine Nacht kann nur an einem Ort sein.</p>
+{% if gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt, auch für die Verwaltung. Für eine Änderung unten unter «Einreichen und Versionen» eine Korrektur öffnen.</div>{% endif %}
+<div class="aktionen">{% for m, name in monate %}<a class="knopf hell" href="{% url 'he:monat' insured_person.id year m %}?next={{ request.path|urlencode }}">{{ name }} pro Nacht</a>{% endfor %}
+  <a class="knopf hell" href="{% url 'he:muster' insured_person.id %}?next={{ request.path|urlencode }}">Ort nach Muster</a></div>
+{% for a in stays %}
+<div class="einsatz">
+  {% if not gesperrt %}<a href="{% url 'he:bearbeiten' a.id %}?next={{ request.path|urlencode }}">{% else %}<span style="flex:1">{% endif %}
+    <strong>{{ a.location_name }}</strong> · {{ a.start|date:"D d.m." }} bis {{ a.end|date:"D d.m.Y" }} · {{ a.nights }} Nächte
+    {% if a.location_category == "hospital" %}<span class="marke{% if not a.parents_presence_confirmed %} daten{% endif %}">{% if a.parents_presence_confirmed %}Bestätigung liegt vor{% else %}ohne Bestätigung{% endif %}</span>{% endif %}
+    {% if a.remark %}<br><span class="klein">{{ a.remark }}</span>{% endif %}
+  {% if not gesperrt %}</a>{% else %}</span>{% endif %}
+</div>
+{% empty %}<p class="klein">Keine Abwesenheiten in diesem Quartal.</p>{% endfor %}
+{% if form %}<details class="karte" style="margin-top:1rem" {% if form.is_bound %}open{% endif %}>
+<summary><strong>Abwesenheit erfassen</strong></summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="aktion" value="stay">
+  {{ form.non_field_errors }}
+  <label for="id_location">{{ form.location.label }}</label>{{ form.location }}{{ form.location.errors }}
+  <label for="id_start">Erste Nacht (Abend)</label>{{ form.start }}{{ form.start.errors }}
+  <label for="id_end">Wieder zu Hause ab (Morgen nach der letzten Nacht)</label>{{ form.end }}{{ form.end.errors }}
+  <label for="id_remark">Bemerkung</label>{{ form.remark }}
+  <div class="schalter">{{ form.parents_presence_confirmed }}<label for="{{ form.parents_presence_confirmed.id_for_label }}" style="margin:0;font-weight:400">{{ form.parents_presence_confirmed.label }}</label></div>{{ form.parents_presence_confirmed.errors }}
+  <button class="breit">Speichern</button>
+</form>
+</details>{% endif %}
+
+<h2>Abrechnung für das IV-Formular</h2>
+<p class="klein">Werte für das Online-Formular 318.632.2 «Rechnung für Hilflosenentschädigung (HE) und Intensivpflegezuschlag (IPZ) bei Minderjährigen». Zum Übertragen von Hand.</p>
+<div class="karte">
+<table>
+<tr><td>Begünstigter</td><td>{{ beneficiary.last_name }} {{ beneficiary.first_name }}</td></tr>
+<tr><td>Gesetzlicher Vertreter</td><td>{{ beneficiary.legal_representative|default:"–" }}</td></tr>
+<tr><td>IBAN</td><td>{{ beneficiary.iban|default:"–" }}</td></tr>
+<tr><td>Verfügungsnummer</td><td>{{ beneficiary.decision_number|default:"–" }}</td></tr>
+<tr><td>Jahr / Monat</td><td>{{ year|stringformat:"d" }} / {{ months }}</td></tr>
+{% if ansatz %}<tr><td>Grad / Intensivpflege</td><td>{{ ansatz.degree_label }} / {{ ansatz.intensive_care_label }}</td></tr>{% endif %}
+</table>
+</div>
+
+{% if fehler %}<div class="meldung error">{{ fehler }}</div>{% endif %}
+{% if q %}
+{% for h in q.notes %}<div class="meldung">{{ h }}</div>{% endfor %}
+<h2>Zeilen des Formulars</h2>
+<div style="overflow-x:auto">
+<table>
+<tr><th>Nacht wurde verbracht</th><th>Grad HE / IPZ</th><th>Datum (von/bis)</th><th class="zahl">Nächte</th><th class="zahl">Ansatz</th><th>Tarifziffer</th><th class="zahl">Betrag CHF</th></tr>
+{% for z in q.lines %}<tr>
+  <td>{{ z.category_text }}{% if z.supporting_document %}<br><span class="klein">{{ z.supporting_document }}</span>{% endif %}</td>
+  <td>{% if z.rate %}{{ z.label }}{% else %}<span class="fehler">kein Ansatz</span>{% endif %}</td>
+  <td style="white-space:nowrap">{{ z.start|date:"d.m.Y" }} – {{ z.last_night|date:"d.m.Y" }}</td>
+  <td class="zahl">{{ z.nights }}</td><td class="zahl">{{ z.rate_per_night|chf }}</td><td>{{ z.tariff_code }}</td>
+  <td class="zahl">{{ z.amount|chf }}</td>
+</tr>{% empty %}<tr><td colspan="7" class="klein">Keine vergüteten Nächte.</td></tr>{% endfor %}
+<tr><th colspan="6">Total CHF</th><th class="zahl">{{ q.total|chf }}</th></tr>
+</table>
+</div>
+<p class="klein">Die Beträge sind ein Kontrollwert der App (Nächte × Tagesansatz, gerundet auf 1 Rappen). Massgebend ist der Betrag, den das IV-Formular berechnet. Nächte «keine Entschädigung» stehen nur im Kontrollblatt.</p>
+
+<h2>Kontrollblatt</h2>
+<table>
+<tr>{% for spalte, text, nights in spalten %}<th class="zahl" title="{{ text }}">{{ spalte }}</th>{% endfor %}<th class="zahl">Total</th></tr>
+<tr>{% for spalte, text, nights in spalten %}<td class="zahl">{{ nights }}</td>{% endfor %}<td class="zahl">{{ q.nights }}</td></tr>
+</table>
+<p><a class="knopf" href="{% url 'verwaltung:he_kontrollblatt' insured_person.id year quarter %}">Kontrollblatt (PDF)</a></p>
+{% if q.supporting_documents %}<h2>Belege hochladen</h2><ul>{% for b in q.supporting_documents %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
+
+<h2 id="versionen">Einreichen und Versionen</h2>
+<div class="karte">
+{% if status.submitted %}
+<p style="margin-top:0">Version {{ status.version }} ist eingereicht ({{ status.submitted_on|date:"d.m.Y" }}). Zeilen, Nächte und Kontrollblatt sind archiviert; die Aufenthalte des Quartals sind gesperrt.</p>
+<details {% if reopen_form.is_bound %}open{% endif %}>
+<summary><strong>Korrektur öffnen</strong></summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="aktion" value="korrektur">
+  {{ reopen_form.non_field_errors }}
+  <label for="id_korrektur-reason">{{ reopen_form.reason.label }}</label>{{ reopen_form.reason }}{{ reopen_form.reason.errors }}
+  <p class="klein">{{ reopen_form.reason.help_text }}. Version {{ status.version }} bleibt im Archiv; nach der Korrektur das Quartal erneut einreichen (Version {{ status.version|add:1 }}).</p>
+  <button class="breit">Korrektur öffnen</button>
+</form>
+</details>
+{% else %}
+{% if status.reopened %}<p style="margin-top:0">Version {{ status.version }} ist zur Korrektur geöffnet. Aufenthalte anpassen und das Quartal erneut einreichen.</p>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="aktion" value="einreichen">
+  {{ submit_form.non_field_errors }}
+  <label for="id_einreichen-submitted_on">{{ submit_form.submitted_on.label }}</label>{{ submit_form.submitted_on }}{{ submit_form.submitted_on.errors }}
+  <label for="id_einreichen-amount_submitted">{{ submit_form.amount_submitted.label }}</label>{{ submit_form.amount_submitted }}{{ submit_form.amount_submitted.errors }}
+  <p class="klein">{{ submit_form.amount_submitted.help_text }}{% if q %} Total der App: {{ q.total|chf }}.{% endif %} Beim Einreichen archiviert die App Zeilen, Nächte und Kontrollblatt als Version {{ status.version|add:1 }}; danach ist das Quartal für alle gesperrt.</p>
+  <button class="breit"{% if fehler %} disabled{% endif %}>Als eingereicht markieren (Version {{ status.version|add:1 }})</button>
+</form>
+{% endif %}
+</div>
+
+{% for v, receipt_form in versions %}
+<div class="karte">
+<h3 style="margin-top:0">Version {{ v.version }}{% if v.reopened_at %} <span class="status eingereicht">korrigiert</span>{% else %} <span class="status freigegeben">gültig</span>{% endif %}</h3>
+<table>
+<tr><td>Eingereicht am</td><td class="zahl">{{ v.submitted_on|date:"d.m.Y" }}</td></tr>
+<tr><td>Betrag eingereicht</td><td class="zahl">{{ v.amount_submitted|chf }}</td></tr>
+<tr><td>Betrag erhalten</td><td class="zahl">{% if v.amount_received is not None %}{{ v.amount_received|chf }}{% else %}–{% endif %}</td></tr>
+{% if v.difference is not None %}<tr><td>Differenz</td><td class="zahl">{{ v.difference|chf }}</td></tr>{% endif %}
+{% if v.reopened_at %}<tr><td>Korrektur geöffnet</td><td>{{ v.reopened_at|date:"d.m.Y H:i" }}<br><span class="klein">{{ v.reopen_reason }}</span></td></tr>{% endif %}
+{% if v.remark %}<tr><td>Bemerkung</td><td>{{ v.remark }}</td></tr>{% endif %}
+</table>
+{% if v.has_document %}<p><a class="knopf hell" href="{% url 'verwaltung:he_version_pdf' insured_person.id v.id %}">Kontrollblatt Version {{ v.version }} (PDF)</a></p>
+{% else %}<p class="klein">Vor der Versionierung eingereicht; kein Kontrollblatt archiviert.</p>{% endif %}
+<details {% if receipt_form.is_bound %}open{% endif %}>
+<summary>Betrag erhalten eintragen</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="aktion" value="erhalten-{{ v.id }}">
+  {{ receipt_form.non_field_errors }}
+  <label for="{{ receipt_form.amount_received.id_for_label }}">{{ receipt_form.amount_received.label }}</label>{{ receipt_form.amount_received }}{{ receipt_form.amount_received.errors }}
+  <label for="{{ receipt_form.remark.id_for_label }}">{{ receipt_form.remark.label }}</label>{{ receipt_form.remark }}
+  <button class="breit">Speichern</button>
+</form>
+</details>
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ insured_person.full_name }} · {% block seitentitel %}Verwaltung{% endblock %}{% endblock %}
+{% block inhalt %}
+<div class="mandantkopf">
+  <div>
+    <span class="name">{{ insured_person.full_name }}</span>{% if not insured_person.active %} <span class="status">inaktiv</span>{% endif %}
+    {% if mandanten_wechsel|length > 1 %}
+    <select aria-label="Mandant wechseln" onchange="location.href=this.value">
+      {% for x, url, aktuell in mandanten_wechsel %}<option value="{{ url }}" {% if aktuell %}selected{% endif %}>{{ x.full_name }}</option>{% endfor %}
+    </select>{% endif %}
+  </div>
+  <nav class="reiter">
+    <a href="{% url 'verwaltung:cockpit' insured_person.id %}" class="{% if bereich == 'cockpit' %}aktiv{% endif %}">Cockpit</a>
+    <a href="{% url 'verwaltung:assistenz' insured_person.id %}" class="{% if bereich == 'assistenz' %}aktiv{% endif %}">Assistenz</a>
+    <a href="{% url 'verwaltung:he' insured_person.id %}" class="{% if bereich == 'he' %}aktiv{% endif %}">HE</a>
+    <a href="{% url 'he:planung_jahr_aktuell' insured_person.id %}?next={{ request.get_full_path|urlencode }}">Planung</a>
+    <a href="{% url 'verwaltung:auswertungen_aktuell' insured_person.id %}" class="{% if bereich == 'auswertungen' %}aktiv{% endif %}">Auswertungen</a>
+    <a href="{% url 'verwaltung:personen' insured_person.id %}" class="{% if bereich == 'personen' %}aktiv{% endif %}">Personen</a>
+    <a href="{% url 'verwaltung:einstellungen' insured_person.id %}" class="{% if bereich == 'einstellungen' %}aktiv{% endif %}">Einstellungen</a>
+  </nav>
+</div>
+{% block seite %}{% endblock %}
+{% endblock %}

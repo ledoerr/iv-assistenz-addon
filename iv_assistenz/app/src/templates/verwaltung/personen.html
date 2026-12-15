@@ -1,0 +1,20 @@
+{% extends "verwaltung/basis.html" %}
+{% block seitentitel %}Personen{% endblock %}
+{% block seite %}
+<h2 style="margin-top:0">Angehörige (Eltern/Vormund)</h2>
+{% if assignments %}
+<table>
+<tr><th>Name</th><th>Beziehung</th><th>Recht</th><th>Login</th><th></th></tr>
+{% for z in assignments %}<tr>
+  <td><a href="{% url 'verwaltung:zuordnung' insured_person.id z.id %}">{{ z.full_name }}</a><br><span class="klein">{{ z.email }}</span></td>
+  <td>{{ z.relationship_label }}</td>
+  <td>{% if z.administration %}<strong>Verwaltung</strong>{% else %}Aufenthalte erfassen{% endif %}</td>
+  <td>{% if z.active %}aktiv{% if z.last_login %}<br><span class="klein">zuletzt {{ z.last_login|date:"d.m.Y" }}</span>{% endif %}{% else %}<span class="klein">gesperrt</span>{% endif %}</td>
+  <td>{% if z.active %}<form method="post" action="{% url 'verwaltung:login_link' insured_person.id z.id %}">{% csrf_token %}<button class="hell">Login-Link senden</button></form>{% endif %}</td>
+</tr>{% endfor %}
+</table>
+{% else %}<p>Noch keine Angehörigen zugeordnet.</p>{% endif %}
+<p class="aktionen"><a class="knopf hell" href="{% url 'verwaltung:angehoerige_neu' insured_person.id %}">Angehörige Person erfassen</a>
+{% if kann_zuordnen %}<a class="knopf hell" href="{% url 'verwaltung:zuordnen' insured_person.id %}">Bestehende Person zuordnen</a>{% endif %}</p>
+<p class="klein">Mit dem Recht «Verwaltung» verwaltet die Person diesen Mandanten vollständig. Ohne dieses Recht erfasst sie nur Aufenthalte (HE) und sieht keine Beträge.</p>
+{% endblock %}

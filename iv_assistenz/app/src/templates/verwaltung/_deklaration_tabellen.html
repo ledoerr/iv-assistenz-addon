@@ -1,0 +1,60 @@
+{% load chf %}{# AUS-04: Tabellen der Jahresdeklaration; gemeinsam für Seite und PDF #}
+<div class="anleitung">
+<strong>So gehen Sie vor</strong>
+<ol>
+  <li><strong>Lohnsummen melden:</strong> Im Januar jeder Versicherung die Lohnsummen aus «Lohnsummen pro Person» melden
+    (Ausgleichskasse: Lohnbescheinigung mit AHV-Nr. und Zeitraum; Unfall- und Taggeldversicherer: Lohndeklaration;
+    Vorsorgeeinrichtung nur, wenn sie danach fragt).</li>
+  <li><strong>Schlussabrechnung prüfen:</strong> Die Versicherung rechnet effektiv geschuldet − bereits bezahltes Akonto.
+    Die Spalte «Differenz» (Akonto − effektiv) zeigt, was zu erwarten ist: <strong>positiv</strong> = zu viel Akonto
+    bezahlt, Gutschrift bzw. Rückzahlung; <strong>negativ</strong> = Nachzahlung. Weicht die Schlussabrechnung stark ab,
+    nachfragen.</li>
+  <li>«Akonto» ist das Akonto, das die App jeden Monat gerechnet hat. Haben Sie der Versicherung andere Akonto-Rechnungen
+    bezahlt, gilt der wirklich bezahlte Betrag.</li>
+  <li>Die Lohnausweise pro Person stehen unter Auswertungen bei jeder Assistenzperson.</li>
+</ol>
+</div>
+{% for title, name, number, r in ansicht.recipients %}
+<section class="empfaenger">
+<h2>{{ title }}: {% if name %}{{ name }}{% if number %} <span class="klein">({{ number }})</span>{% endif %}{% else %}<span class="klein">nicht erfasst (Einstellungen › Arbeitgeber)</span>{% endif %}</h2>
+<h3>Lohnsummen pro Person</h3>
+<div class="breit">
+<table class="kompakt">
+<thead><tr><th>Assistenzperson</th><th>AHV-Nr.</th><th>Zeitraum</th>
+  {% for k in r.wage_kinds %}<th class="zahl">Lohn {{ k.label }}</th>{% endfor %}
+  <th class="zahl">Beiträge effektiv</th><th class="zahl">Akonto</th><th class="zahl">Differenz</th></tr></thead>
+<tbody>
+{% for p, wages in r.person_rows %}<tr><td>{{ p.name }}</td><td>{{ p.ahv_number|default:"–" }}</td>
+  <td>{{ p.first_month|stringformat:"02d" }}–{{ p.last_month|stringformat:"02d" }}/{{ ansicht.year|stringformat:"d" }} <span class="klein">({{ p.months }} Mt.)</span></td>
+  {% for w in wages %}<td class="zahl">{% if w is not None %}{{ w|chf }}{% else %}–{% endif %}</td>{% endfor %}
+  {% with t=p.total %}<td class="zahl">{{ t.effective|chf }}</td><td class="zahl">{{ t.provisional|chf }}</td><td class="zahl">{{ t.difference|chf }}</td>{% endwith %}
+</tr>{% endfor %}
+</tbody>
+<tfoot><tr><th colspan="3">Total</th>{% for k in r.wage_kinds %}<th class="zahl">{{ k.wage|chf }}</th>{% endfor %}
+  {% with t=r.total %}<th class="zahl">{{ t.effective|chf }}</th><th class="zahl">{{ t.provisional|chf }}</th><th class="zahl">{{ t.difference|chf }}</th>{% endwith %}</tr></tfoot>
+</table>
+</div>
+<h3>Jahresabgleich Akonto – effektiv</h3>
+<div class="breit">
+<table class="kompakt">
+<thead><tr><th>Beitragsart</th><th class="zahl">Lohnsumme</th><th class="zahl">AN</th><th class="zahl">AG</th>
+  <th class="zahl">effektiv</th><th class="zahl">Akonto</th><th class="zahl">Differenz</th></tr></thead>
+<tbody>
+{% for k in r.kinds %}{% with f=k.figures %}<tr><td>{{ k.label }}</td><td class="zahl">{% if k.wage is not None %}{{ k.wage|chf }}{% else %}–{% endif %}</td>
+  <td class="zahl">{{ f.employee|chf }}</td><td class="zahl">{{ f.employer|chf }}</td><td class="zahl">{{ f.effective|chf }}</td>
+  <td class="zahl">{{ f.provisional|chf }}</td><td class="zahl">{{ f.difference|chf }}</td></tr>{% endwith %}{% endfor %}
+</tbody>
+{% with f=r.total %}<tfoot><tr><th colspan="2">Total {{ title }}</th><th class="zahl">{{ f.employee|chf }}</th><th class="zahl">{{ f.employer|chf }}</th>
+  <th class="zahl">{{ f.effective|chf }}</th><th class="zahl">{{ f.provisional|chf }}</th><th class="zahl">{{ f.difference|chf }}</th></tr></tfoot>{% endwith %}
+</table>
+</div>
+</section>
+{% endfor %}
+{% if ansicht.recipients %}{% with f=ansicht.declaration.total %}
+<h2>Total aller Versicherungen</h2>
+<table class="kompakt">
+<tr><td>Beiträge effektiv (AN + AG)</td><td class="zahl">{{ f.effective|chf }}</td></tr>
+<tr><td>Akonto bezahlt</td><td class="zahl">{{ f.provisional|chf }}</td></tr>
+<tr><th>Differenz (positiv = zu viel Akonto)</th><th class="zahl">{{ f.difference|chf }}</th></tr>
+</table>
+{% endwith %}{% endif %}

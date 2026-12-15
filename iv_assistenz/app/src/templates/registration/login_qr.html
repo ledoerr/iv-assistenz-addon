@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Anmelden</h1>
+<div class="karte">
+{% if ungueltig %}
+  <p class="fehler">Dieser QR-Code gilt nicht mehr. Bitte bei der Verwaltung einen neuen verlangen oder unten mit
+    der E-Mail-Adresse anmelden.</p>
+{% elif not page.masked_email %}
+  <p class="fehler">Für {{ page.first_name }} ist kein aktives Login vorhanden. Bitte bei der Verwaltung melden.</p>
+{% else %}
+  <p>Guten Tag {{ page.first_name }}</p>
+  <p>Wir schicken Ihnen einen Login-Link an <strong>{{ page.masked_email }}</strong>. Öffnen Sie die E-Mail auf
+    diesem Gerät und tippen Sie auf den Link (15 Minuten gültig).</p>
+  <form method="post">{% csrf_token %}<button class="breit">Login-Link senden</button></form>
+{% endif %}
+</div>
+<p class="klein"><a href="{% url 'login' %}">Mit E-Mail-Adresse anmelden</a></p>
+{% endblock %}

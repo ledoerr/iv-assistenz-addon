@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Verwaltung{% endblock %}
+{% block inhalt %}
+<h1>Betreute Personen</h1>
+{% if mandanten %}
+<div class="kacheln">
+{% for m, offen in mandanten %}
+<a class="karte" href="{% url 'verwaltung:cockpit' m.id %}">
+  <strong style="font-size:1.15rem">{{ m.full_name }}</strong><br>
+  {% if offen %}<span class="marke pruefen">{{ offen }} Pendenz{{ offen|pluralize:"en" }}</span>{% else %}<span class="klein">keine Pendenzen</span>{% endif %}
+</a>
+{% endfor %}
+</div>
+{% else %}<p>Keine aktiven betreuten Personen.</p>{% endif %}
+{% if user.is_superuser %}<p style="margin-top:1.5rem"><a class="knopf hell" href="{% url 'verwaltung:system' %}">System</a></p>{% endif %}
+{% endblock %}

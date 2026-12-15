@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Planung {{ ansicht.label }}{% endblock %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+{% if weiter %}<p><a href="{{ weiter }}">‹ zurück</a></p>{% endif %}
+<div class="navi">
+  <a class="knopf hell" aria-label="vorheriges Quartal" href="{% url 'he:planung_quartal' beneficiary.id ansicht.previous.0 ansicht.previous.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">‹</a>
+  <h1 style="margin:0;font-size:1.3rem;text-align:center">Planung<br>{{ ansicht.label }}</h1>
+  <a class="knopf hell" aria-label="nächstes Quartal" href="{% url 'he:planung_quartal' beneficiary.id ansicht.next.0 ansicht.next.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">›</a>
+</div>
+<p class="klein">{{ beneficiary.full_name }} · jedes Feld ist die Nacht vom genannten Tag auf den nächsten Morgen.
+{% if not ansicht.editable %}Nur lesen; die Verwaltung plant.{% endif %}
+Orte eckig, Nachtwachen rund; unten oranger Balken = Schulferien, 🔒 = gesperrt.</p>
+<p class="klein">Monat im Detail (Bemerkungen, Abweichungen, Summen):
+{% for m in ansicht.months %}<a href="{% url 'he:planung' beneficiary.id m.year m.month %}">{{ m.label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}
+· <a href="{% url 'he:planung_jahr' beneficiary.id ansicht.months.0.school_year %}">Jahresübersicht</a></p>
+<form method="post" id="quartal">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% if ansicht.editable %}<div class="werkzeug" id="werkzeug">
+    <div class="ebenen" role="group" aria-label="Was eintragen">
+      <button type="button" class="ebene an" data-ebene="l" aria-pressed="true">Ort</button>
+      <button type="button" class="ebene" data-ebene="n" aria-pressed="false">Betreuung</button>
+    </div>
+    <div class="pinsel" data-fuer="l" role="group" aria-label="Ort wählen">
+      {% for loc, label, farbe in orte %}<button type="button" class="ort voll {{ farbe }}{% if forloop.counter == 2 or orte|length == 1 and forloop.first %} gewaehlt{% endif %}" data-wert="{{ loc.id }}" title="{{ loc.name }}" aria-label="{{ loc.name }}">{{ label }}</button>{% endfor %}
+    </div>
+    <div class="pinsel" data-fuer="n" role="group" aria-label="Nachtwache wählen" hidden>
+      {% for a in ansicht.options %}<button type="button" class="person voll{% if forloop.first %} gewaehlt{% endif %}" data-wert="{{ a.employment_id }}" title="{{ a.full_name }}" aria-label="{{ a.full_name }}">{{ a.abbreviation|default:a.first_name }}</button>{% endfor %}
+      <button type="button" class="person{% if not ansicht.options %} gewaehlt{% endif %}" data-wert="" title="keine Nachtwache" aria-label="keine Nachtwache">–</button>
+    </div>
+    <div class="modi" role="group" aria-label="Art">
+      <button type="button" class="modus an" data-modus="nacht" aria-pressed="true">Nacht</button>
+      <button type="button" class="modus" data-modus="bereich" aria-pressed="false">von – bis</button>
+      <button type="button" class="modus" data-modus="muster" aria-pressed="false">Musterwoche</button>
+    </div>
+    <p class="anleitung" id="anleitung" aria-live="polite"></p>
+  </div>{% endif %}
+  {% for m, leer, rows in form.months %}
+  <h2 class="monat">{{ m.label }}</h2>
+  <p class="klein summe" data-summe="{{ forloop.counter0 }}"></p>
+  <div class="kalender" data-monat="{{ forloop.counter0 }}">
+    <span class="wt">Mo</span><span class="wt">Di</span><span class="wt">Mi</span><span class="wt">Do</span><span class="wt">Fr</span><span class="wt">Sa</span><span class="wt">So</span>
+    {% for x in leer %}<span></span>{% endfor %}
+    {% for n, ort, nacht in rows %}<div class="feld">
+      <button type="button" class="zelle{% if n.holiday %} ferien{% endif %}{% if n.day == ansicht.today %} heute{% endif %}"
+        data-tag="{{ n.day|date:'Y-m-d' }}" data-wt="{{ n.day.weekday }}"{% if n.holiday %} data-ferien="1" title="{{ n.holiday }}"{% endif %}
+        {% if not ansicht.editable %}disabled{% endif %}>
+        <span class="kopf"><strong>{{ n.day.day }}</strong><span class="ortkz"></span></span>
+        <span class="unten">{% if n.location_locked or n.locked %}<span class="schloss" title="{% if n.location_locked %}HE-Quartal eingereicht{% else %}Monat eingereicht{% endif %}">🔒</span>{% endif %}<span class="pille"></span></span>
+      </button>{{ ort }}{{ nacht }}
+    </div>{% endfor %}
+  </div>
+  {% endfor %}
+  {% if ansicht.editable %}<div class="speichern"><button class="breit">{{ ansicht.label }} speichern <span id="offen"></span></button></div>{% endif %}
+</form>
+{{ daten|json_script:"plan-daten" }}
+<style>
+  form#quartal { padding-bottom:4.5rem; }
+  .werkzeug { position:sticky; top:0; z-index:5; background:#f9fafb; border:1px solid var(--rand); border-radius:8px; padding:.5rem; }
+  .ebenen, .modi { display:flex; border:2px solid #374151; border-radius:8px; overflow:hidden; }
+  .modi { border-color:var(--blau); margin-top:.5rem; }
+  .ebene, .modus { flex:1; min-width:0; min-height:2.75rem; padding:.3rem; border:0; border-radius:0; margin:0; background:#fff; color:#374151; font-weight:700; }
+  .modus { color:var(--blau); font-weight:600; font-size:.9rem; }
+  .ebene.an { background:#374151; color:#fff; } .modus.an { background:var(--blau); color:#fff; }
+  .pinsel[hidden] { display:none; }
+  .pinsel { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
+  .pinsel button { min-width:2.75rem; min-height:2.75rem; margin:0; padding:0 .4rem; font-weight:700; }
+  .pinsel button.gewaehlt { outline:3px solid #f59e0b; outline-offset:2px; }
+  .anleitung { margin:.4rem 0 0; font-size:.85rem; color:var(--blau); font-weight:600; min-height:2.4em; }
+  .monat { margin:1rem 0 0; font-size:1.05rem; } .summe { margin:.1rem 0 .4rem; }
+  .kalender { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px; }
+  .kalender .wt { font-size:.7rem; color:#6b7280; text-align:center; }
+  .feld { min-width:0; }
+  .zelle { display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; width:100%; min-width:0; height:3.5rem; margin:0;
+           padding:2px 3px; border:2px solid #d1d5db; border-radius:5px; background:#fff; color:#111827; font:inherit; font-size:.75rem; text-align:left; }
+  .zelle:disabled { opacity:1; cursor:default; }
+  .zelle .kopf, .zelle .unten { display:flex; justify-content:space-between; align-items:center; gap:2px; }
+  .zelle .ortkz { font-size:.65rem; font-weight:700; overflow:hidden; white-space:nowrap; }
+  .zelle .pille { margin-left:auto; min-width:1.5rem; padding:0 2px; border-radius:999px; background:var(--blau); color:#fff;
+                  font-size:.65rem; font-weight:700; text-align:center; line-height:1.1rem; }
+  .zelle .pille:empty { display:none; } .zelle .pille.warn { background:var(--rot); }
+  .zelle .schloss { font-size:.6rem; }
+  .zelle.ferien { box-shadow:inset 0 -5px 0 #d97706; }
+  .zelle.heute { outline:3px solid var(--blau); outline-offset:1px; }
+  .zelle.anker { outline:3px dashed var(--blau); outline-offset:1px; }
+  .ebene-l .zelle .pille { opacity:.4; } .ebene-n .zelle .ortkz { opacity:.4; }
+  .speichern { position:fixed; left:0; right:0; bottom:0; padding:.6rem 1rem; background:#fff; border-top:1px solid var(--rand); z-index:10; }
+  .speichern button { width:100%; max-width:40rem; display:block; margin:0 auto; }
+</style>
+{% include "planung/_farben.html" %}
+<script>
+(function () {
+  const form = document.getElementById("quartal");
+  const DATEN = JSON.parse(document.getElementById("plan-daten").textContent);
+  const FARBEN = DATEN.farben, ORTE = DATEN.orte, PERSONEN = DATEN.personen, heim = DATEN.heim;
+  const zellen = Array.from(form.querySelectorAll(".zelle"));
+  const feld = (z, e) => form.elements[e + "_" + z.dataset.tag.replaceAll("-", "")];
+  const status = { ebene: "l", modus: "nacht", anker: null, wert: { l: null, n: null } };
+  let geaendert = 0;
+
+  function name(e, wert) { return e === "l" ? (ORTE[wert] || "?") : (wert ? (PERSONEN[wert] || "?") : "–"); }
+  function zeichne(z) {
+    const ort = feld(z, "l"), nacht = feld(z, "n");
+    const farbe = (FARBEN[ort.value] || "ort-home").replace("ort-", "hell-");
+    z.className = z.className.replace(/\bhell-\S+/g, "").trim() + " " + farbe;
+    z.querySelector(".ortkz").textContent = ORTE[ort.value] || "";
+    const pille = z.querySelector(".pille");
+    pille.textContent = nacht.value ? (PERSONEN[nacht.value] || "?") : "";
+    pille.classList.toggle("warn", !!nacht.value && ort.value !== heim);
+    z.setAttribute("aria-label", z.dataset.tag.split("-").reverse().join(".") + ": " + name("l", ort.value) +
+      ", Nachtwache " + name("n", nacht.value) + (z.dataset.ferien ? ", Ferien" : ""));
+  }
+  function summen() {
+    form.querySelectorAll(".kalender").forEach(k => {
+      const orte = {}, personen = {};
+      k.querySelectorAll(".zelle").forEach(z => {
+        const o = ORTE[feld(z, "l").value] || "?"; orte[o] = (orte[o] || 0) + 1;
+        const p = feld(z, "n").value; if (p) { const kz = PERSONEN[p] || "?"; personen[kz] = (personen[kz] || 0) + 1; }
+      });
+      const teile = Object.entries(orte).map(([k, v]) => k + " " + v);
+      const nw = Object.entries(personen).map(([k, v]) => k + " " + v);
+      form.querySelector('[data-summe="' + k.dataset.monat + '"]').textContent =
+        "Nächte: " + teile.join(" · ") + (nw.length ? "  |  Nachtwachen: " + nw.join(" · ") : "");
+    });
+  }
+  function setze(z, e, wert) {
+    const f = feld(z, e);
+    if (!f || f.disabled || f.value === wert) return;
+    f.value = wert; geaendert++; zeichne(z);
+  }
+  function fertig() {
+    summen();
+    const offen = document.getElementById("offen");
+    if (offen) offen.textContent = geaendert ? "(" + geaendert + " Änderungen)" : "";
+    anleitung();
+  }
+  function anleitung() {
+    const el = document.getElementById("anleitung"); if (!el) return;
+    const w = name(status.ebene, status.wert[status.ebene]);
+    const zurueck = status.ebene === "l" ? "zu Hause" : "keine Nachtwache";
+    el.textContent = status.modus === "nacht" ? "Nacht antippen = " + w + "; nochmals antippen = " + zurueck + "."
+      : status.modus === "bereich" ? (status.anker === null ? "Erste Nacht antippen (" + w + ")."
+        : "Ab " + status.anker.dataset.tag.split("-").reverse().join(".") + ": letzte Nacht antippen.")
+      : "Einen Tag einer fertigen Woche antippen: ihre " + (status.ebene === "l" ? "Orte" : "Nachtwachen") +
+        " gelten für alle folgenden Wochen bis Quartalsende, Ferien ausgenommen.";
+  }
+  function woche(z) { const d = new Date(z.dataset.tag + "T12:00:00"); d.setDate(d.getDate() - Number(z.dataset.wt)); return d.toDateString(); }
+  function tippe(z) {
+    const e = status.ebene, wert = status.wert[e];
+    if (status.modus === "nacht") {
+      const f = feld(z, e); if (!f || f.disabled) return;
+      setze(z, e, f.value === wert ? (e === "l" ? heim : "") : wert);
+    } else if (status.modus === "bereich") {
+      if (status.anker === null) { status.anker = z; z.classList.add("anker"); anleitung(); return; }
+      const [a, b] = [zellen.indexOf(status.anker), zellen.indexOf(z)].sort((x, y) => x - y);
+      status.anker.classList.remove("anker"); status.anker = null;
+      zellen.slice(a, b + 1).forEach(x => setze(x, e, wert));
+    } else {
+      const w = woche(z), muster = {};
+      let ende = -1;
+      zellen.forEach((x, i) => { if (woche(x) === w) { muster[x.dataset.wt] = feld(x, e).value; ende = i; } });
+      zellen.slice(ende + 1).forEach(x => { if (!x.dataset.ferien && x.dataset.wt in muster) setze(x, e, muster[x.dataset.wt]); });
+      waehleModus("nacht");
+    }
+    fertig();
+  }
+  function waehleModus(m) {
+    status.modus = m;
+    if (status.anker) { status.anker.classList.remove("anker"); status.anker = null; }
+    document.querySelectorAll(".modus").forEach(b => { b.classList.toggle("an", b.dataset.modus === m); b.setAttribute("aria-pressed", b.dataset.modus === m); });
+    anleitung();
+  }
+  function waehleEbene(e) {
+    status.ebene = e;
+    form.classList.toggle("ebene-l", e === "l"); form.classList.toggle("ebene-n", e === "n");
+    document.querySelectorAll(".ebene").forEach(b => { b.classList.toggle("an", b.dataset.ebene === e); b.setAttribute("aria-pressed", b.dataset.ebene === e); });
+    document.querySelectorAll(".pinsel").forEach(p => { p.hidden = p.dataset.fuer !== e; });
+    waehleModus(status.modus);
+  }
+  document.querySelectorAll(".pinsel").forEach(p => {
+    const sel = p.querySelector(".gewaehlt") || p.querySelector("[data-wert]");
+    if (sel) status.wert[p.dataset.fuer] = sel.dataset.wert;
+    p.addEventListener("click", ev => {
+      const b = ev.target.closest("[data-wert]"); if (!b) return;
+      p.querySelectorAll("[data-wert]").forEach(x => x.classList.toggle("gewaehlt", x === b));
+      status.wert[p.dataset.fuer] = b.dataset.wert;
+      if (status.modus === "muster") waehleModus("nacht"); else anleitung();
+    });
+  });
+  document.querySelectorAll(".ebene").forEach(b => b.addEventListener("click", () => waehleEbene(b.dataset.ebene)));
+  document.querySelectorAll(".modus").forEach(b => b.addEventListener("click", () => waehleModus(b.dataset.modus)));
+  zellen.forEach(z => { zeichne(z); z.addEventListener("click", () => tippe(z)); });
+  if (document.getElementById("werkzeug")) waehleEbene("l");
+  form.addEventListener("submit", () => { geaendert = 0; });
+  window.addEventListener("beforeunload", ev => { if (geaendert) { ev.preventDefault(); ev.returnValue = ""; } });
+  fertig();
+})();
+</script>
+{% endblock %}

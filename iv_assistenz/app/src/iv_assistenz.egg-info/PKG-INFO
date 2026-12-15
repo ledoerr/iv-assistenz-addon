@@ -1,0 +1,16 @@
+Metadata-Version: 2.4
+Name: iv-assistenz
+Version: 0.27.0
+Summary: Erfassung und Monatsabrechnung von IV-Assistenzbeitrag-Einsätzen
+Requires-Python: >=3.12
+Requires-Dist: django<6,>=5.1
+Requires-Dist: weasyprint>=62
+Requires-Dist: gunicorn>=23
+Requires-Dist: whitenoise>=6.7
+Requires-Dist: segno>=1.6
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: pytest-django>=4.9; extra == "dev"
+Requires-Dist: freezegun>=1.5; extra == "dev"
+Requires-Dist: coverage>=7.6; extra == "dev"
+Requires-Dist: import-linter>=2.1; extra == "dev"

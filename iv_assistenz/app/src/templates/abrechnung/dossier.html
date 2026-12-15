@@ -1,0 +1,116 @@
+{% load chf %}<!doctype html>
+<html lang="de-CH"><head><meta charset="utf-8">
+<title>{{ title }} {{ d.month.label }}</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 14mm 15mm;
+    @bottom-right { content: "{{ d.assistant.first_name }} {{ d.assistant.name }}, {{ d.month.label }} · Seite " counter(page) " von " counter(pages); font-size: 7.5pt; color: #555; font-family: "DejaVu Sans", "Helvetica", sans-serif; }
+    {% if d.app_version %}@bottom-left { content: "IV-Assistenz {{ d.app_version }}"; font-size: 6.5pt; color: #888; font-family: "DejaVu Sans", "Helvetica", sans-serif; }{% endif %}
+    {% if draft %}@top-center { content: "ENTWURF – noch nicht freigegeben"; color: #b91c1c; font-size: 9pt; font-weight: bold; font-family: "DejaVu Sans", "Helvetica", sans-serif; }{% endif %}
+  }
+  body { font-family: "DejaVu Sans", "Helvetica", sans-serif; font-size: 9.5pt; color: #111; }
+  .seite { page-break-after: always; } .seite:last-child { page-break-after: auto; }
+  .kopf { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6mm; }
+  .kopf h1 { font-size: 17pt; margin: 0; } .kopf .monat { font-size: 13pt; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+  th, td { padding: 1.1mm 1.5mm; border: 0.3pt solid #999; text-align: left; }
+  th { background: #d9d9d9; } td.z, th.z { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.total td { background: #d9d9d9; font-weight: bold; }
+  tr.we td { background: #f2f2f2; }
+  .adressen { display: flex; gap: 10mm; margin-bottom: 5mm; } .adressen div { flex: 1; }
+  .adressen h3 { font-size: 10pt; margin: 0 0 1mm; }
+  .summen { display: flex; gap: 12mm; margin-bottom: 4mm; font-size: 10.5pt; }
+  .rapport td { padding: 0.75mm 1.5mm; }
+  .hinweis { font-size: 8.5pt; color: #333; margin-top: 3mm; }
+  .bestaetigung { margin-top: 6mm; padding: 3mm; border: 0.5pt solid #15803d; font-size: 9pt; }
+  .unterschrift { margin-top: 14mm; border-top: 0.5pt solid #000; width: 70mm; padding-top: 1mm; font-size: 8.5pt; }
+  .kurz td { border: 0; padding: 0.6mm 1.5mm; }
+</style></head><body>
+
+{% if "rapport" in pages %}
+<section class="seite">
+  <div class="kopf"><h1>Rapport</h1><span class="monat">{{ d.month.label }}</span><span>{{ d.employer.place_of_issue }}</span></div>
+  <p><strong>Assistenzperson:</strong> {{ d.assistant.first_name }} {{ d.assistant.name }}</p>
+  <div class="summen"><div>Assistenzstunden: <strong>{{ d.totals.hours|zahl }}</strong></div><div>Nachtwachen: <strong>{{ d.totals.nights }}</strong></div></div>
+  <table class="rapport">
+    <tr><th>Datum</th><th>Tag</th><th class="z">Assistenzstunden</th><th>Nachtwache<br><span style="font-weight:normal;font-size:7.5pt">(Nacht auf Folgetag)</span></th><th>Bemerkung</th></tr>
+    {% for t in d.days %}<tr{% if t.weekend %} class="we"{% endif %}><td>{{ t.date }}</td><td>{{ t.weekday }}</td><td class="z">{{ t.hours|zahl }}</td><td>{% if t.night_shift %}x{% endif %}</td><td>{{ t.remark }}</td></tr>{% endfor %}
+    <tr class="total"><td colspan="2">Total</td><td class="z">{{ d.totals.hours|zahl }}</td><td>{{ d.totals.nights }}</td><td></td></tr>
+  </table>
+  {% if d.confirmation.at %}
+  <div class="bestaetigung">Digital bestätigt am {{ d.confirmation.at|zeitpunkt }} durch {{ d.confirmation.by }}.</div>
+  {% else %}<div class="unterschrift">Unterschrift Assistenzperson</div>{% endif %}
+</section>
+{% endif %}
+
+{% if "wage" in pages %}
+<section class="seite">
+  <div class="kopf"><h1>Lohnabrechnung</h1><span class="monat">{{ d.month.label }}</span><span>{{ d.employer.place_of_issue }}</span></div>
+  <div class="adressen">
+    <div><h3>Arbeitgeber</h3>{{ d.employer.first_name }} {{ d.employer.name }}<br>{{ d.employer.street }}<br>{{ d.employer.postcode_city }}</div>
+    <div><h3>Arbeitnehmer/in</h3>{{ d.assistant.first_name }} {{ d.assistant.name }}<br>{{ d.assistant.street }}<br>{{ d.assistant.postcode_city }}<br>
+      AHV-Nr. {{ d.assistant.ahv_number }}<br>IBAN {{ d.assistant.iban }}</div>
+  </div>
+  <table>
+    <tr><th colspan="4">Grundlagen</th></tr>
+    <tr><td>Kanton</td><td>{{ d.assistant.canton }}</td><td>Anzahl Stunden</td><td class="z">{{ d.totals.hours|zahl }}</td></tr>
+    <tr><td>Abrechnungsverfahren</td><td>{{ d.assistant.settlement_procedure }}</td><td>Anzahl Nächte</td><td class="z">{{ d.totals.nights }}</td></tr>
+    <tr><td>Ferienzuschlag</td><td>{{ d.basis.holiday_pay|prozent }}</td><td></td><td></td></tr>
+  </table>
+  <table>
+    <tr><th>Lohn</th><th class="z">Pro Stunde/Nacht</th><th class="z">Ferienzuschlag</th><th class="z">Pro Monat</th></tr>
+    <tr><td>Assistenzstunden</td><td class="z">{{ d.wage.hour_rate|chf }}</td><td class="z">{{ d.wage.hour_holiday_pay|chf }}</td><td class="z">{{ d.wage.hour_amount|chf }}</td></tr>
+    <tr><td>Nachtwachen</td><td class="z">{{ d.wage.night_rate_amount|chf }}</td><td class="z">{{ d.wage.night_holiday_pay|chf }}</td><td class="z">{{ d.wage.night_amount|chf }}</td></tr>
+    <tr class="total"><td colspan="3">Bruttolohn</td><td class="z">CHF {{ d.wage.gross|chf }}</td></tr>
+  </table>
+  <table>
+    <tr><th>Abzüge</th><th class="z">Satz</th><th class="z">Basis</th><th class="z">Pro Monat</th></tr>
+    {% for z in d.employee_deductions %}<tr><td>{{ z.0 }}</td><td class="z">{{ z.1|prozent }}</td><td class="z">{{ z.2|chf }}</td><td class="z">{{ z.3|chf }}</td></tr>{% endfor %}
+    <tr class="total"><td colspan="3">Total Abzüge</td><td class="z">CHF {{ d.total_employee_deductions|chf }}</td></tr>
+  </table>
+  <table>
+    <tr><td>Nettolohn</td><td class="z">CHF {{ d.net|chf }}</td></tr>
+    <tr class="total"><td>Auszahlung auf Bankkonto</td><td class="z">CHF {{ d.payout|chf }}</td></tr>
+  </table>
+  <p class="hinweis">Auszahlung erfolgt per Ende des Monats auf das angegebene Konto.</p>
+</section>
+{% endif %}
+
+{% if "disability_insurance" in pages %}
+<section class="seite">
+  <div class="kopf"><h1>Abrechnung IV (intern)</h1><span class="monat">{{ d.month.label }}</span><span>{{ d.employer.place_of_issue }}</span></div>
+  <table>
+    <tr><th colspan="2">Grundlagen</th><th colspan="2">Basis Versicherungen</th></tr>
+    <tr><td>Assistenzperson</td><td>{{ d.assistant.first_name }} {{ d.assistant.name }}</td><td>Jahreslohn (Akonto)</td><td class="z">{{ d.basis.provisional_annual_wage|chf }}</td></tr>
+    <tr><td>IV-Ansatz Stunde ({{ d.basis.qualification }})</td><td class="z">{{ d.basis.di_hour|chf }}</td><td>Monatslohn (Akonto)</td><td class="z">{{ d.basis.provisional_monthly_wage|chf }}</td></tr>
+    <tr><td>IV-Nachtpauschale</td><td class="z">{{ d.basis.di_night|chf }}</td><td>BV-Quartalsbeitrag</td><td class="z">{{ d.basis.pension_quarterly_contribution|chf }}</td></tr>
+    <tr><td>Stunden / Nächte</td><td class="z">{{ d.totals.hours|zahl }} / {{ d.totals.nights }}</td><td>Ferienzuschlag</td><td class="z">{{ d.basis.holiday_pay|prozent }}</td></tr>
+  </table>
+  <table>
+    <tr><th>Lohn</th><th class="z">Lohn pro Einheit</th><th class="z">IV-Vergütung</th><th class="z">Lohn pro Monat</th></tr>
+    <tr><td>Assistenzstunden</td><td class="z">{{ d.wage.hour_rate|chf }}</td><td class="z">{{ d.disability_insurance.hours|chf }}</td><td class="z">{{ d.wage.hour_amount|chf }}</td></tr>
+    <tr><td>Nachtwachen</td><td class="z">{{ d.wage.night_rate_amount|chf }}</td><td class="z">{{ d.disability_insurance.nights|chf }}</td><td class="z">{{ d.wage.night_amount|chf }}</td></tr>
+    <tr class="total"><td colspan="2">Total</td><td class="z">{{ d.disability_insurance.total|chf }}</td><td class="z">{{ d.wage.gross|chf }}</td></tr>
+  </table>
+  <table>
+    <tr><th>Beiträge</th><th class="z">Satz</th><th class="z">Basis</th><th class="z">AN</th><th class="z">Akonto</th><th class="z">AG effektiv</th></tr>
+    {% for z in d.contribution_rows %}<tr><td>{{ z.0 }}</td><td class="z">{{ z.1|prozent }}</td><td class="z">{{ z.2|chf }}</td><td class="z">{{ z.3|chf }}</td><td class="z">{{ z.4|chf }}</td><td class="z">{{ z.5|chf }}</td></tr>{% endfor %}
+    <tr class="total"><td colspan="3">Total</td><td class="z">{{ d.total_employee_deductions|chf }}</td><td class="z">{{ d.total_provisional_contributions|chf }}</td><td class="z">{{ d.total_employer_contributions|chf }}</td></tr>
+  </table>
+  <table class="kurz" style="width:60%">
+    <tr><td>Vergütung IV</td><td class="z">{{ d.disability_insurance.total|chf }}</td></tr>
+    <tr><td>Abzüge Arbeitnehmer</td><td class="z">-{{ d.total_employee_deductions|chf }}</td></tr>
+    <tr><td>Beiträge Arbeitgeber (effektiv)</td><td class="z">-{{ d.total_employer_contributions|chf }}</td></tr>
+    <tr><td>Nettolohn</td><td class="z">-{{ d.net|chf }}</td></tr>
+    <tr class="total"><td>Lücke (Über-/Unterdeckung)</td><td class="z">{{ d.shortfall|chf }}</td></tr>
+  </table>
+  <table class="kurz" style="width:60%">
+    <tr><th colspan="2">Zahlungen (Akonto)</th></tr>
+    <tr><td>Unfall-/Taggeldversicherer (KTV, BU, NBU)</td><td class="z">{{ d.payments.insurer|chf }}</td></tr>
+    <tr><td>Ausgleichskasse (AHV/IV/EO, ALV, VK, FAK)</td><td class="z">{{ d.payments.compensation_office|chf }}</td></tr>
+    <tr><td>Vorsorgeeinrichtung (BV)</td><td class="z">{{ d.payments.pension_fund|chf }}</td></tr>
+    <tr><td>Assistenzperson (Auszahlung)</td><td class="z">{{ d.payments.assistant|chf }}</td></tr>
+  </table>
+  {% for h in d.notes %}<p class="hinweis">Hinweis: {{ h }}</p>{% endfor %}
+</section>
+{% endif %}
+</body></html>

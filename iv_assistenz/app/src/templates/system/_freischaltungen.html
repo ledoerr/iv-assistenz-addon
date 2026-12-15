@@ -1,0 +1,10 @@
+{% if eintraege %}<div style="overflow-x:auto"><table>
+<tr><th>Beginn</th>{% if mit_mandant %}<th>Mandant</th>{% endif %}<th>Systemadministrator</th><th>Begründung</th><th>Ende</th></tr>
+{% for e in eintraege %}<tr>
+  <td style="white-space:nowrap">{{ e.started_at|date:"d.m.Y H:i" }}</td>
+  {% if mit_mandant %}<td>{{ e.tenant_name }}</td>{% endif %}
+  <td>{{ e.username }}</td>
+  <td>{{ e.reason }}</td>
+  <td style="white-space:nowrap">{% if e.active %}<span class="marke daten">läuft bis {{ e.expires_at|date:"H:i" }}</span>{% else %}{{ e.end|date:"d.m.Y H:i" }}{% if e.ended_at %} <span class="klein">vorzeitig</span>{% endif %}{% endif %}</td>
+</tr>{% endfor %}
+</table></div>{% else %}<p class="klein">Keine Freischaltungen.</p>{% endif %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Übernachtungen {{ ansicht.label }}{% endblock %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<p><a href="{% if weiter %}{{ weiter }}{% else %}{% url 'he:quartal' beneficiary.id ansicht.quarter.0 ansicht.quarter.1 %}{% endif %}">‹ zurück</a></p>
+<div class="navi">
+  <a class="knopf hell" href="{% url 'he:monat' beneficiary.id ansicht.previous.0 ansicht.previous.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">‹</a>
+  <h1 style="margin:0">{{ ansicht.label }}</h1>
+  <a class="knopf hell" href="{% url 'he:monat' beneficiary.id ansicht.next.0 ansicht.next.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">›</a>
+</div>
+<p>Wo hat <strong>{{ beneficiary.full_name }}</strong> die Nacht verbracht? Pro Zeile die Nacht vom genannten Tag auf den nächsten Morgen.</p>
+{% if gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt. Eine Korrektur öffnet die Verwaltung auf der HE-Seite des Quartals.</div>{% endif %}
+{% for s in ansicht.unconfirmed_stays %}<div class="meldung">Spital {{ s.start|date:"d.m." }}–{{ s.end|date:"d.m.Y" }}: ohne Bestätigung, dass die Anwesenheit der Eltern notwendig war, werden diese Nächte nicht vergütet.
+  {% if not gesperrt %}<a href="{% url 'he:bearbeiten' s.id %}?next={{ request.get_full_path|urlencode }}">Bestätigung eintragen</a>{% endif %}</div>{% endfor %}
+<form method="post">{% csrf_token %}
+  {{ form.non_field_errors }}
+  <table class="naechte">
+  {% for n, feld in form.rows %}<tr{% if n.day.weekday >= 5 %} class="we"{% endif %}>
+    <td style="white-space:nowrap"><label for="{{ feld.id_for_label }}" style="margin:0;font-weight:{% if n.day.weekday >= 5 %}700{% else %}400{% endif %}">{{ n.day|date:"D d.m." }}</label></td>
+    <td>{{ feld }}{{ feld.errors }}{% if n.unconfirmed %}<span class="klein">ohne Bestätigung</span>{% endif %}</td>
+  </tr>{% endfor %}
+  </table>
+  {% if not gesperrt %}<button class="breit">{{ ansicht.label }} speichern</button>{% endif %}
+</form>
+<p class="klein">Vorgabe ist «Zu Hause». Aufeinanderfolgende Nächte am gleichen Ort werden als ein Aufenthalt gespeichert; Bemerkungen und die Spitalbestätigung bleiben erhalten.</p>
+<style>.naechte td { padding:.2rem .3rem; } .naechte select { font-size:1rem; padding:.35rem; } tr.we td { background:var(--grau); }</style>
+{% endblock %}

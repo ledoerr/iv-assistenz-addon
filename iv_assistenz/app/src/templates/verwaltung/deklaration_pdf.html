@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de-CH"><head><meta charset="utf-8">
+<title>Jahresdeklaration {{ ansicht.year|stringformat:"d" }}</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm 12mm 12mm 12mm;
+    @bottom-left { content: "{{ ansicht.tenant_name }} · Jahresdeklaration {{ ansicht.year|stringformat:'d' }} · erstellt {{ ansicht.today|date:'d.m.Y' }}"; font-size: 7pt; color: #555; font-family: "DejaVu Sans", "Helvetica", sans-serif; }
+    @bottom-right { content: "Seite " counter(page) " von " counter(pages); font-size: 7pt; color: #555; font-family: "DejaVu Sans", "Helvetica", sans-serif; } }
+  body { font-family: "DejaVu Sans", "Helvetica", sans-serif; font-size: 8pt; color: #111; }
+  h1 { font-size: 12pt; margin: 0 0 2mm; }
+  h2 { font-size: 10pt; margin: 5mm 0 1.5mm; }
+  h3 { font-size: 8.5pt; margin: 3mm 0 1mm; }
+  table { border-collapse: collapse; }
+  th, td { border: 0.4pt solid #555; padding: 0.6mm 1.5mm; white-space: nowrap; }
+  thead th { background: #f3f4f6; text-align: left; }
+  tfoot th { border-top: 1.2pt solid #111; text-align: left; }
+  .zahl { text-align: right !important; }
+  .klein { font-size: 7pt; color: #555; }
+  .empfaenger { page-break-inside: avoid; }
+  .anleitung { border: 0.6pt solid #999; padding: 1.5mm 3mm; margin: 2mm 0; font-size: 7.5pt; }
+  .anleitung ol { margin: 1mm 0 0; padding-left: 5mm; }
+  .hinweis { border: 0.6pt solid #b91c1c; padding: 1.5mm; margin: 2mm 0; }
+</style></head><body>
+<h1>Jahresdeklaration {{ ansicht.year|stringformat:"d" }} · {{ ansicht.tenant_name }}</h1>
+{% if ansicht.employer %}<p class="klein">Arbeitgeber: {{ ansicht.employer.first_name }} {{ ansicht.employer.last_name }}, {{ ansicht.employer.street }}, {{ ansicht.employer.postcode_city }}</p>{% endif %}
+<p class="klein">Aus den freigegebenen Monaten. Lohnsumme = Bruttolohn der Monate, in denen die Beitragsart gerechnet wird.
+Effektiv = AN-Abzug + AG-Anteil; Differenz = Akonto − effektiv, positiv = zu viel Akonto bezahlt.</p>
+{% if ansicht.not_approved %}<p class="hinweis">Noch nicht freigegeben (fehlt in den Lohnsummen): {{ ansicht.not_approved|join:", " }}.</p>{% endif %}
+{% include "verwaltung/_deklaration_tabellen.html" %}
+{% if not ansicht.recipients %}<p>Im Jahr {{ ansicht.year|stringformat:"d" }} ist noch kein Monat freigegeben.</p>{% endif %}
+</body></html>

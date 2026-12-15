@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de-CH"><head><meta charset="utf-8">
+<title>Jahresübersicht {{ ansicht.label }}</title>
+<style>
+  @page { size: A4 landscape; margin: 9mm 9mm 10mm 9mm;
+    @bottom-left { content: "{{ ansicht.tenant.full_name }} · Schuljahr {{ ansicht.label }} · erstellt {{ erstellt|date:'d.m.Y' }}"; font-size: 7pt; color: #555; font-family: "DejaVu Sans", "Helvetica", sans-serif; }
+    @bottom-right { content: "Seite " counter(page) " von " counter(pages); font-size: 7pt; color: #555; font-family: "DejaVu Sans", "Helvetica", sans-serif; } }
+  body { font-family: "DejaVu Sans", "Helvetica", sans-serif; font-size: 7pt; color: #111; }
+  h1 { font-size: 11pt; margin: 0 0 2mm; }
+  h2 { font-size: 9pt; margin: 4mm 0 1.5mm; }
+  table { border-collapse: collapse; }
+  th, td { border: 0.4pt solid #555; padding: 0.35mm 0.8mm; }
+  .raster { width: 100%; table-layout: fixed; }
+  .raster th.tag { width: 6mm; }
+  .raster td { white-space: nowrap; overflow: hidden; height: 4.3mm; }
+  .raster td.we { background: #e5e7eb; }
+  .raster td.ferien { background: #fef3c7; }
+  .raster td.ferien.we { background: #fde68a; }
+  .raster td.leer { background: #9ca3af; }
+  .wt { color: #6b7280; display: inline-block; width: 4.4mm; }
+  .f { color: #92400e; font-weight: bold; }
+  .ort { display: inline-block; background: #4b5563; color: #fff; padding: 0 0.6mm; border-radius: 0.6mm; margin-right: 0.5mm; }
+  .geplant { font-style: italic; color: #4b5563; }
+  .abw { color: #b91c1c; font-weight: bold; }
+  .zahl { text-align: right; }
+  .seite2 { page-break-before: always; }
+  .spalten { display: flex; gap: 6mm; align-items: flex-start; }
+  .summen th, .summen td { padding: 0.6mm 2mm; font-size: 8pt; }
+  .summen tfoot th { border-top: 1.2pt solid #111; }
+  .plan { color: #6b7280; }
+  .legende { font-size: 7.5pt; margin-top: 3mm; line-height: 1.4; }
+</style></head><body>
+<h1>Jahresübersicht Nächte · {{ ansicht.tenant.full_name }} · Schuljahr {{ ansicht.label }}</h1>
+<table class="raster">
+  <thead><tr><th class="tag">Tag</th>{% for m in ansicht.months %}<th>{{ m.short_label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for day, cells in ansicht.grid %}<tr><th class="tag">{{ day }}</th>
+    {% for c in cells %}{% if c %}<td class="{% if c.night.day.weekday >= 5 %}we{% endif %}{% if c.holiday %} ferien{% endif %}"><span class="wt">{{ c.night.day|date:"D"|slice:":2" }}</span>{% if c.holiday %}<span class="f">F </span>{% endif %}{% if not c.night.at_home %}<span class="ort">{{ c.location.abbreviation|default:c.location.name|slice:":2" }}</span>{% endif %}{% if c.shift %}{% if c.planned_only %}<span class="geplant">({{ c.shift }})</span>{% else %}<strong>{{ c.shift }}</strong>{% endif %}{% endif %}{% if c.remark %}<span class="geplant"> ✎</span>{% endif %}{% if c.night.needs_attention %}<span class="abw"> !</span>{% endif %}</td>{% else %}<td class="leer"></td>{% endif %}{% endfor %}
+  </tr>{% endfor %}
+  </tbody>
+</table>
+<p class="legende">Ort grau hinterlegt (leer = zu Hause) · Nachtwache: <strong>fett</strong> = erfasst, (in Klammern) = nur geplant ·
+✎ = Bemerkung · <span class="abw">!</span> = Abweichung oder Hinweis · F und gelb = Schulferien · grau = Wochenende.</p>
+
+<div class="seite2">
+<h2>Summen pro Monat</h2>
+<div class="spalten">
+<table class="summen">
+  <thead><tr><th>Monat</th><th class="zahl">Heim</th><th class="zahl">Spital</th><th class="zahl">zu Hause</th>
+    <th class="zahl">davon mit Nachtwache<br><span class="plan">erfasst/geplant</span></th>
+    <th class="zahl">davon durch Angehörige<br><span class="plan">erfasst/geplant</span></th></tr></thead>
+  <tbody>
+  {% for m in ansicht.months %}<tr><td>{{ m.label }}</td><td class="zahl">{{ m.totals.care_home }}</td>
+    <td class="zahl">{{ m.totals.hospital }}</td><td class="zahl">{{ m.totals.home }}</td>
+    <td class="zahl">{{ m.totals.with_night_shift }}<span class="plan">/{{ m.totals.planned_with_night_shift }}</span></td>
+    <td class="zahl">{{ m.totals.by_relatives }}<span class="plan">/{{ m.totals.planned_by_relatives }}</span></td></tr>{% endfor %}
+  </tbody>
+  <tfoot><tr><th>Schuljahr</th><th class="zahl">{{ ansicht.total.care_home }}</th><th class="zahl">{{ ansicht.total.hospital }}</th>
+    <th class="zahl">{{ ansicht.total.home }}</th>
+    <th class="zahl">{{ ansicht.total.with_night_shift }}<span class="plan">/{{ ansicht.total.planned_with_night_shift }}</span></th>
+    <th class="zahl">{{ ansicht.total.by_relatives }}<span class="plan">/{{ ansicht.total.planned_by_relatives }}</span></th></tr></tfoot>
+</table>
+<div>
+<table class="summen">
+  <tr><th>Ort</th><th class="zahl">Nächte</th></tr>
+  {% for location, count in ansicht.by_location %}<tr><td>{% if location.abbreviation %}<strong>{{ location.abbreviation }}</strong> {% endif %}{{ location.name }}</td><td class="zahl">{{ count }}</td></tr>{% endfor %}
+</table>
+<br>
+<table class="summen">
+  <tr><th>Nachtwachen</th><th class="zahl">erfasst<span class="plan">/geplant</span></th></tr>
+  {% for abbreviation, name, planned, count in ansicht.by_assistant %}<tr><td><strong>{{ abbreviation }}</strong> {{ name }}</td><td class="zahl">{{ count }}<span class="plan">/{{ planned }}</span></td></tr>
+  {% empty %}<tr><td colspan="2">Keine geplanten oder erfassten Nachtwachen.</td></tr>{% endfor %}
+</table>
+</div>
+</div>
+<p class="legende">Heim = Heim, Institution, Internat (alle Orte ausser zu Hause und Spital) · Heim + Spital + zu Hause =
+Tage ({{ ansicht.total.days }}) · Gezählt werden nur erfasste Nachtwachen; geplante Werte zum Vergleich.</p>
+</div>
+</body></html>

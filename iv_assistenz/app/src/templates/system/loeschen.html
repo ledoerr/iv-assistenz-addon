@@ -1,0 +1,2 @@
+<form method="post" action="{% url 'verwaltung:endgueltig_loeschen' kind pk %}" style="display:inline">{% csrf_token %}
+<button class="klein gefahr" onclick="return confirm('Endgültig löschen? Das lässt sich nicht rückgängig machen.')">löschen</button></form>

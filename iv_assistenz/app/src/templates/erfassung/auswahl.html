@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Für wen erfassen?</h1>
+{% for a in employments %}
+<p><a class="knopf breit" style="display:block;text-align:center" href="{% url 'erfassung:monat' a.id heute.year heute.month %}">{{ a.tenant_name }}</a></p>
+{% empty %}<p>Keine aktive Anstellung. Bitte bei der Verwaltung melden.</p>{% endfor %}
+{% endblock %}

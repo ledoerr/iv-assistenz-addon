@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de-CH"><head><meta charset="utf-8"><style>
+  @page { size: A4; margin: 15mm; }
+  body { font-family: "DejaVu Sans", "Helvetica", sans-serif; font-size: 10pt; color: #111; }
+  .karte { width: 85mm; border: 0.3mm dashed #999; padding: 6mm; text-align: center; }
+  .karte svg { width: 50mm; height: 50mm; }
+  h1 { font-size: 13pt; margin: 0 0 2mm; }
+  p { margin: 2mm 0; }
+  .klein { font-size: 7.5pt; color: #555; word-break: break-all; }
+</style></head><body>
+<div class="karte">
+  <h1>{{ qr.full_name }}</h1>
+  <p>Anmelden bei der Assistenz-Zeiterfassung</p>
+  {{ qr.svg|safe }}
+  <p>QR-Code mit dem Handy scannen und «Login-Link senden» tippen. Der Link kommt per E-Mail.</p>
+  <p class="klein">{{ qr.url }}</p>
+  <p class="klein">Persönlich: nicht weitergeben. Bei Verlust erzeugt die Verwaltung einen neuen Code.</p>
+</div>
+</body></html>

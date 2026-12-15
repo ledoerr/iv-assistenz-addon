@@ -1,0 +1,17 @@
+<form method="post" {% if aktion %}action="{{ aktion }}"{% endif %}>{% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="id_location">{{ form.location.label }}</label>{{ form.location }}{{ form.location.errors }}
+  <label for="id_start">Erste Nacht (Abend)</label>{{ form.start }}{{ form.start.errors }}
+  <label for="id_end">Wieder zu Hause ab (Morgen nach der letzten Nacht)</label>{{ form.end }}{{ form.end.errors }}
+  <div class="klein" id="naechte_info"></div>
+  <label for="id_remark">Bemerkung</label>{{ form.remark }}
+  <div class="schalter">{{ form.parents_presence_confirmed }}<label for="{{ form.parents_presence_confirmed.id_for_label }}" style="margin:0;font-weight:400">{{ form.parents_presence_confirmed.label }}</label></div>{{ form.parents_presence_confirmed.errors }}
+  <button class="breit">Speichern</button>
+</form>
+<script>
+  (function(){var v=document.getElementById('id_start'),b=document.getElementById('id_end'),i=document.getElementById('naechte_info');
+    function u(){if(!v.value||!b.value){i.textContent='';return;}
+      var n=Math.round((new Date(b.value+'T12:00:00')-new Date(v.value+'T12:00:00'))/864e5);
+      i.textContent=n>0?n+(n==1?' Nacht':' Nächte'):'Rückkehr muss nach der ersten Nacht liegen.';}
+    v.addEventListener('change',u); b.addEventListener('change',u); u();})();
+</script>

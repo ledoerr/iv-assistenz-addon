@@ -1,0 +1,63 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}{{ a.full_name }}{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:assistenz' insured_person.id %}">‹ Assistenz</a></p>
+<h1>{{ a.full_name }} {% if not a.active or not a.assistant_active %}<span class="status">inaktiv</span>{% endif %}</h1>
+{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'wage_rate' as vertrag_neu %}
+<p class="aktionen">
+  <a class="knopf hell" href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'employment' %}">Anstellung (Nachtwache, aktiv)</a>
+  <a class="knopf hell" href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'assistant' %}">Personendaten</a>
+  <a class="knopf hell" href="{% url 'verwaltung:login_qr' insured_person.id a.id %}">Login-QR</a>
+  <a class="knopf hell" href="{% url 'verwaltung:ods_import' insured_person.id a.id %}">Aus ODS importieren</a>
+</p>
+
+<div class="kacheln">
+<div class="karte"><h2 style="margin-top:0">Vertrag</h2>
+{% if o.wage_rate %}
+<table>
+<tr><td>Stundenlohn</td><td class="zahl">{{ o.wage_rate.hourly_wage|chf }}</td></tr>
+<tr><td>Nachtpauschale</td><td class="zahl">{{ o.wage_rate.night_rate|chf }}</td></tr>
+<tr><td>Qualifikation</td><td class="zahl">{{ o.wage_rate.qualification_label }}</td></tr>
+<tr><td>Nachtwache</td><td class="zahl">{% if a.night_shifts %}ja{% else %}nein{% endif %}</td></tr>
+</table>
+{% else %}<p class="fehler">Kein Vertragsansatz gültig am {{ heute|date:"d.m.Y" }}.</p>{% endif %}
+<p class="klein" style="margin-bottom:.2rem">Stände:</p>
+{% for x in o.wage_rates %}<p style="margin:.2rem 0"><a href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'wage_rate' x.id %}">ab {{ x.valid_from|date:"d.m.Y" }}</a> <span class="klein">{{ x.hourly_wage|chf }} / {{ x.night_rate|chf }}</span></p>{% endfor %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{{ vertrag_neu }}">Neuer Vertragsansatz</a></p>
+</div>
+<div class="karte"><h2 style="margin-top:0">Versicherung und Kostenaufteilung</h2>
+<table>
+<tr><td>NBU rechnen</td><td class="zahl" colspan="2">{% if o.cost_split.noa_insured %}ja{% else %}nein{% endif %}</td></tr>
+<tr><td>BV rechnen</td><td class="zahl" colspan="2">{% if o.cost_split.occupational_pension_insured %}ja{% else %}nein{% endif %}</td></tr>
+<tr><td>KTV rechnen</td><td class="zahl" colspan="2">{% if o.cost_split.daily_allowance_insured %}ja{% else %}nein{% endif %}</td></tr>
+<tr><th>Anteil</th><th class="zahl">AN</th><th class="zahl">AG</th></tr>
+{% for label, an, ag in o.cost_split.rows %}<tr><td>{{ label }}</td><td class="zahl">{{ an|floatformat:"-2" }} %</td><td class="zahl">{{ ag|floatformat:"-2" }} %</td></tr>{% endfor %}
+</table>
+<p class="klein">Sätze total (AN + AG) unter <a href="{% url 'verwaltung:einstellungen' insured_person.id %}">Einstellungen › Beitragssätze</a>.</p>
+{% if not o.cost_split_stored %}<p class="klein">Keine Kostenaufteilung hinterlegt: Standard gemäss Arbeitsvertrag gilt.</p>{% endif %}
+{% if o.cost_splits %}<p class="klein" style="margin-bottom:.2rem">Stände:</p>{% endif %}
+{% for x in o.cost_splits %}<p style="margin:.2rem 0"><a href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'cost_split' x.id %}">ab {{ x.valid_from|date:"d.m.Y" }}</a></p>{% endfor %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'cost_split' %}">Neue Kostenaufteilung</a></p>
+</div>
+<div class="karte"><h2 style="margin-top:0">BV gemäss Rechnung</h2>
+<p class="klein">Quartal {{ heute|date:"Y" }}: {{ o.pension_quarter|chf }}{% if o.pension_estimated %} (geschätzt){% endif %}</p>
+{% for x in o.pension_contributions %}<p style="margin:.2rem 0"><a href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'occupational_pension' x.id %}">{{ x.year|stringformat:"d" }}-Q{{ x.quarter }}</a> <span class="klein">{{ x.amount|chf }}</span></p>{% endfor %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'occupational_pension' %}">BV-Beitrag erfassen</a></p>
+</div>
+<div class="karte"><h2 style="margin-top:0">Akonto</h2>
+{% for x in o.advance_payments %}<p style="margin:.2rem 0"><a href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'provisional_annual_wage' x.id %}">{{ x.year|stringformat:"d" }}</a> <span class="klein">Jahreslohn {{ x.annual_wage|chf }}</span></p>{% empty %}<p class="klein">Keine Akonto-Grundlage.</p>{% endfor %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'provisional_annual_wage' %}">Akonto-Grundlage erfassen</a></p>
+</div>
+</div>
+
+<h2>Monate</h2>
+<table>
+<tr><th>Monat</th><th>Status</th><th class="zahl">Stunden</th><th class="zahl">Nächte</th></tr>
+{% for z in months %}<tr>
+  <td><a href="{% url 'verwaltung:monat' insured_person.id a.id z.year z.month %}">{{ z.label }}</a></td>
+  <td>{% if z.summary %}<span class="status {{ z.summary.status }}">{{ z.summary.status_label }}</span>{% else %}<span class="klein">–</span>{% endif %}</td>
+  <td class="zahl">{% if z.summary %}{{ z.summary.hours|zahl }}{% endif %}</td>
+  <td class="zahl">{% if z.summary %}{{ z.summary.nights }}{% endif %}</td>
+</tr>{% endfor %}
+</table>
+{% endblock %}

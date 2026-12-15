@@ -1,0 +1,91 @@
+[project]
+name = "iv-assistenz"
+version = "0.29.0"
+description = "Erfassung und Monatsabrechnung von IV-Assistenzbeitrag-Einsätzen"
+requires-python = ">=3.12"
+dependencies = [
+  "django>=5.1,<6",
+  "weasyprint>=62",
+  "gunicorn>=23",  # NFA-01: Server im Add-on
+  "whitenoise>=6.7",  # NFA-01: statische Dateien ohne eigenen Webserver
+  "segno>=1.6",  # SEC-09: QR-Codes (reines Python)
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-django>=4.9", "freezegun>=1.5", "coverage>=7.6", "import-linter>=2.1"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+DJANGO_SETTINGS_MODULE = "projekt.settings"
+testpaths = ["tests"]
+
+# NFA: Testabdeckung messen mit
+#   DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib .venv/bin/coverage run -m pytest -q && .venv/bin/coverage report
+[tool.coverage.run]
+source = ["src"]
+branch = true
+omit = ["*/migrations/*", "src/projekt/wsgi.py"]
+
+[tool.coverage.report]
+fail_under = 90
+skip_covered = true
+show_missing = true
+
+# NFA-07: Aufrufregeln nach IDesign (docs/adr/0002-schichten-idesign.md), geprüft mit `lint-imports`
+# und in tests/test_architektur.py. Ausnahmen (ignore_imports) sind bekannter Altbestand und werden
+# mit jeder Etappe kleiner; neue Ausnahmen nur mit Begründung im Commit.
+[tool.importlinter]
+root_packages = ["web", "cli", "managers", "engines", "resource_access", "utilities", "projekt", "storage"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Schichten: Clients > Manager > Engines > ResourceAccess > Utilities"
+type = "layers"
+layers = ["web | cli", "managers", "engines", "resource_access", "utilities"]
+
+[[tool.importlinter.contracts]]
+name = "Clients rufen nur Manager (und Utilities) auf"
+type = "forbidden"
+source_modules = ["web", "cli"]
+forbidden_modules = ["engines", "resource_access", "storage"]
+allow_indirect_imports = true  # Client → Manager → Engine/ResourceAccess ist der vorgesehene Weg
+
+[[tool.importlinter.contracts]]
+name = "Nur ResourceAccess kennt die Django-Modelle"
+type = "forbidden"
+source_modules = ["managers", "engines", "utilities"]
+forbidden_modules = ["storage"]
+allow_indirect_imports = true  # Manager → ResourceAccess → Modell ist der vorgesehene Weg
+
+[[tool.importlinter.contracts]]
+name = "Engines ohne Django"
+type = "forbidden"
+source_modules = ["engines"]
+forbidden_modules = ["django"]
+
+[[tool.importlinter.contracts]]
+name = "Betriebsverben (OperationsManager) nur für den Client cli"
+type = "forbidden"
+source_modules = ["web", "projekt"]
+forbidden_modules = ["managers.operations"]
+allow_indirect_imports = false  # auch nicht über einen Umweg
+
+[[tool.importlinter.contracts]]
+name = "Manager rufen keine anderen Manager auf"
+type = "independence"
+modules = ["managers.*"]
+
+[[tool.importlinter.contracts]]
+name = "Engines rufen keine anderen Engines auf"
+type = "independence"
+modules = ["engines.*"]
+
+[[tool.importlinter.contracts]]
+name = "ResourceAccess ruft keinen anderen ResourceAccess auf"
+type = "independence"
+modules = ["resource_access.*"]
+
+[[tool.importlinter.contracts]]
+name = "Clients sind voneinander unabhängig (gemeinsame Teile in web.common)"
+type = "independence"
+modules = ["web.account", "web.assistant", "web.relative", "web.administration", "web.system", "cli"]

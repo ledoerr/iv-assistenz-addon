@@ -1,0 +1,29 @@
+{% extends "system/basis.html" %}
+{% block seitentitel %}Konten{% endblock %}
+{% block seite %}
+<h1>Konten</h1>
+<p class="klein">Systemadministratoren melden sich mit Passwort und zweitem Faktor an, alle anderen mit dem Login-Link.
+Logins von Personen folgen deren Aktiv-Status (Personendaten bzw. Angehörige in der Übersicht).</p>
+<p class="aktionen"><a class="knopf" href="{% url 'verwaltung:konto_neu' %}">Systemadministrator anlegen</a></p>
+<table>
+<tr><th>Benutzer</th><th>Rolle</th><th>Status</th><th>Letzte Anmeldung</th><th></th></tr>
+{% for k in konten %}<tr>
+  <td>{{ k.username }}{% if k.name %} <span class="klein">{{ k.name }}</span>{% endif %}</td>
+  <td>{% if k.role == "system" %}Systemadministrator{% if k.second_factor %} <span class="klein">2. Faktor eingerichtet</span>{% else %} <span class="klein">2. Faktor offen</span>{% endif %}
+      {% elif k.role == "assistant" %}Assistenzperson
+      {% elif k.role == "relative" %}{% if k.administration %}Verwaltung (Angehörige){% else %}Angehörige{% endif %}
+      {% else %}–{% endif %}</td>
+  <td>{% if k.active %}aktiv{% else %}<span class="klein">gesperrt</span>{% endif %}</td>
+  <td>{{ k.last_login|date:"d.m.Y H:i"|default:"nie" }}</td>
+  <td>{% if k.system_account %}
+    <a class="klein" href="{% url 'verwaltung:konto_passwort' k.user_id %}">Passwort</a>
+    {% if k.user_id != ich %}
+    <form method="post" action="{% url 'verwaltung:konto_aktiv' k.user_id %}" style="display:inline">{% csrf_token %}
+      <input type="hidden" name="aktiv" value="{% if k.active %}0{% else %}1{% endif %}">
+      <button class="klein hell">{% if k.active %}sperren{% else %}freigeben{% endif %}</button></form>
+    {% if k.second_factor %}<form method="post" action="{% url 'verwaltung:konto_zweiter_faktor' k.user_id %}" style="display:inline">{% csrf_token %}
+      <button class="klein hell" onclick="return confirm('Zweiten Faktor zurücksetzen?')">2. Faktor zurücksetzen</button></form>{% endif %}
+    {% endif %}{% endif %}</td>
+</tr>{% endfor %}
+</table>
+{% endblock %}

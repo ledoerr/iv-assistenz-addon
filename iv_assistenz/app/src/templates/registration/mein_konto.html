@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Mein Konto</h1>
+<div class="karte">
+  <table>
+    <tr><th>Name</th><td>{{ konto.full_name|default:"–" }}</td></tr>
+    <tr><th>E-Mail</th><td>{{ konto.email }}</td></tr>
+    <tr><th>Rolle</th><td>{% if konto.system_administrator %}Systemadministrator{% else %}{% if konto.assistant %}Assistenzperson{% endif %}{% if konto.assistant and konto.relative %}, {% endif %}{% if konto.relative %}Angehörige Person{% if zugang_verwaltung %} mit Verwaltung{% endif %}{% endif %}{% endif %}</td></tr>
+  </table>
+  <p class="klein">Sie melden sich mit einem Login-Link an, der an diese Adresse geht; ein Passwort gibt es nicht.
+    Name und weitere Angaben ändert die Verwaltung.</p>
+</div>
+{% if login_qr %}
+<div class="karte" id="login-qr">
+  <h2 style="margin-top:0">Anmelden mit QR-Code</h2>
+  <p class="klein">Scannen Sie diesen Code mit einem anderen Gerät (z. B. einem neuen Handy): Er öffnet eine Seite, die
+    einen Login-Link an Ihre E-Mail-Adresse schickt.</p>
+  <div style="max-width:14rem">{{ login_qr.svg|safe }}</div>
+  <form method="post" action="{% url 'konto:qr_neu' %}">{% csrf_token %}
+    <button class="hell">Neuen Code erzeugen</button>
+    <p class="klein">Der bisherige Code (auch auf dem Kärtchen und in der QR-Anzeige) gilt dann nicht mehr.</p>
+  </form>
+</div>
+{% endif %}
+{% if form %}
+<div class="karte">
+  <h2 style="margin-top:0">E-Mail-Adresse ändern</h2>
+  <form method="post">{% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.email.label_tag }} {{ form.email }} {{ form.email.errors }}
+    <p class="klein">Wir schicken einen Bestätigungslink an die neue Adresse (24 Stunden gültig). Erst nach der
+      Bestätigung gilt sie; bis dahin gehen Login-Links an die bisherige Adresse.</p>
+    <button class="breit">Bestätigungslink senden</button>
+  </form>
+</div>
+{% else %}<p class="klein">Die Adresse des Systemadministrators wird im Systembereich gepflegt.</p>{% endif %}
+<form method="post" action="{% url 'konto:abmelden' %}">{% csrf_token %}<button class="hell breit">Abmelden</button></form>
+{% endblock %}

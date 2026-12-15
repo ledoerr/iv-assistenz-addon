@@ -1,0 +1,39 @@
+{% extends "verwaltung/basis.html" %}{% load chf %}
+{% block seitentitel %}Hilflosenentschädigung{% endblock %}
+{% block seite %}
+{% if not insured_person.helplessness_allowance_from %}<div class="meldung">Für {{ insured_person.full_name }} ist kein HE-Beginn («HE ab») erfasst. <a href="{% url 'verwaltung:bearbeiten' insured_person.id 'insured_person' %}?next={{ request.path|urlencode }}">HE-Daten erfassen</a></div>{% endif %}
+<h2 style="margin-top:0">Quartale</h2>
+<table>
+<tr><th>Quartal</th><th class="zahl">Nächte auswärts</th><th class="zahl">Kontrollbetrag</th><th>Status</th></tr>
+{% for x in quarters %}<tr>
+  <td><a href="{% url 'verwaltung:he_quartal' insured_person.id x.year x.quarter %}">Q{{ x.quarter }} {{ x.year|stringformat:"d" }}</a></td>
+  <td class="zahl">{% if x.result %}{{ x.result.nights_away }} / {{ x.result.nights }}{% endif %}</td>
+  <td class="zahl">{% if x.result %}{{ x.result.total|chf }}{% else %}<span class="fehler">{{ x.error }}</span>{% endif %}</td>
+  <td>{% if x.status.submitted %}<span class="status freigegeben">eingereicht {{ x.status.submitted_on|date:"d.m.Y" }}{% if x.status.version > 1 %} · V{{ x.status.version }}{% endif %}</span>
+      {% if x.status.amount_received is not None %} · erhalten {{ x.status.amount_received|chf }}{% endif %}
+      {% elif x.status.reopened %}<span class="status eingereicht">Korrektur offen</span>
+      {% else %}<span class="klein">offen</span>{% endif %}</td>
+</tr>{% endfor %}
+</table>
+
+<div class="kacheln" style="margin-top:1.5rem">
+<div class="karte"><h2 style="margin-top:0">Aufenthaltsorte</h2>
+{% for o in orte %}<p style="margin:.3rem 0"><a href="{% url 'verwaltung:bearbeiten' insured_person.id 'location' o.id %}">{{ o.name }}</a> <span class="klein">{{ o.category_label }}{% if not o.active %}, inaktiv{% endif %}</span></p>
+{% empty %}<p class="klein">Nur «Zu Hause».</p>{% endfor %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten' insured_person.id 'location' %}">Ort hinzufügen</a></p>
+</div>
+<div class="karte"><h2 style="margin-top:0">HE-Ansätze</h2>
+{% for x in rates %}<p style="margin:.3rem 0"><a href="{% url 'verwaltung:bearbeiten' insured_person.id 'helplessness_allowance_rate' x.id %}">ab {{ x.valid_from|date:"d.m.Y" }}</a> <span class="klein">{{ x.degree_label }} · HE {{ x.ha_per_night|chf }} · IPZ {{ x.ics_per_night|chf }}{% if x.institution_per_night is not None %} · 1/4d {{ x.institution_per_night|chf }}{% endif %}</span></p>
+{% empty %}<p class="klein">Kein Ansatz erfasst.</p>{% endfor %}
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten' insured_person.id 'helplessness_allowance_rate' %}">Ansatz hinzufügen</a></p>
+</div>
+<div class="karte"><h2 style="margin-top:0">Angaben für das Formular</h2>
+<table>
+<tr><td>HE ab</td><td>{{ insured_person.helplessness_allowance_from|date:"d.m.Y"|default:"–" }}</td></tr>
+<tr><td>HE bis</td><td>{{ insured_person.helplessness_allowance_until|date:"d.m.Y"|default:"unbefristet" }}</td></tr>
+<tr><td>Verfügungsnummer</td><td>{{ insured_person.decision_number|default:"–" }}</td></tr>
+</table>
+<p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten' insured_person.id 'insured_person' %}?next={{ request.path|urlencode }}">Bearbeiten</a></p>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<p><a href="{% if weiter %}{{ weiter }}{% else %}{% url 'he:quartal' insured_person_id zurueck.0 zurueck.1 %}{% endif %}">‹ zurück</a></p>
+<h1>Aufenthalt bearbeiten</h1>
+<div class="karte">{% include "he/_aufenthalt_form.html" %}</div>
+<form method="post" action="{% url 'he:loeschen' stay.id %}">{% csrf_token %}{% if weiter %}<input type="hidden" name="next" value="{{ weiter }}">{% endif %}<button class="gefahr">Aufenthalt löschen</button></form>
+{% endblock %}

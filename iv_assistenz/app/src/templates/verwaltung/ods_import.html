@@ -1,0 +1,16 @@
+{% extends "verwaltung/basis.html" %}
+{% block seitentitel %}ODS-Import{% endblock %}
+{% block seite %}
+<p><a href="{% url 'verwaltung:anstellung' insured_person.id a.id %}">‹ {{ a.full_name }}</a></p>
+<h1>Aus der bisherigen Tabelle importieren <span class="klein">{{ a.full_name }}</span></h1>
+<p class="klein">Die App liest die ODS-Datei mit einem Blatt pro Monat (Rapport, Lohnabrechnung, Abrechnung IV) und
+zeigt zuerst eine Vorschau; gespeichert wird erst nach der Bestätigung. Übernommen werden die Einsätze pro Tag,
+Vertragsansatz, Beitragssätze und Kostenaufteilung (als Stände), der Akonto-Jahreslohn und fehlende Personendaten.
+Die App rechnet jeden Monat nach und gibt ihn frei; Monate, die in der App schon Einsätze haben, bleiben unberührt.
+Die BV wird wie in der ODS gerechnet (% vom Bruttolohn, so wurde ausbezahlt).</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+  <label for="{{ form.file.id_for_label }}">{{ form.file.label }}</label>{{ form.file }}{{ form.file.errors }}
+  <p class="klein">{{ form.file.help_text }}</p>
+  <button>Vorschau anzeigen</button>
+</form>
+{% endblock %}
