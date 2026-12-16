@@ -1,0 +1,205 @@
+{% comment %}
+PLA-03/PLA-14: gemeinsamer Kalender für Monats- und Quartalsplanung (Entwurf F bzw. G).
+Erwartet ein <form class="plankalender"> (optional data-bis="Monatsende") mit Zellen .zelle:
+data-tag (JJJJ-MM-TT), data-wt (0 = Montag), data-l/data-n (Anfangswerte Ort/Anstellung, falls ohne Feld),
+data-fl/data-fn (Namen der Felder für Ort/Anstellung), optional data-fr (Feld der Bemerkung), data-bem (Bemerkung
+lesend), data-erfasst (Kürzel erfasster Nachtwachen, wenn nicht geplant), data-ferien. Details zu einer Nacht stehen in
+#detail-<data-tag> und erscheinen in der Ebene «Details» (Werkzeug mit data-ebene="d" oder ohne Werkzeug).
+{% endcomment %}
+<style>
+  form.plankalender { padding-bottom:4.5rem; }
+  .werkzeug { position:sticky; top:0; z-index:5; background:#f9fafb; border:1px solid var(--rand); border-radius:8px; padding:.5rem; }
+  .ebenen, .modi { display:flex; border:2px solid #374151; border-radius:8px; overflow:hidden; }
+  .modi { border-color:var(--blau); margin-top:.5rem; } .modi[hidden] { display:none; }
+  .ebene, .modus { flex:1; min-width:0; min-height:2.75rem; padding:.3rem; border:0; border-radius:0; margin:0; background:#fff; color:#374151; font-weight:700; }
+  .modus { color:var(--blau); font-weight:600; font-size:.9rem; }
+  .ebene.an { background:#374151; color:#fff; } .modus.an { background:var(--blau); color:#fff; }
+  .pinsel[hidden] { display:none; }
+  .pinsel { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
+  .pinsel button { min-width:2.75rem; min-height:2.75rem; margin:0; padding:0 .4rem; font-weight:700; }
+  .pinsel button.gewaehlt { outline:3px solid #f59e0b; outline-offset:2px; }
+  .anleitung { margin:.4rem 0 0; font-size:.85rem; color:var(--blau); font-weight:600; min-height:2.4em; }
+  .monat { margin:1rem 0 0; font-size:1.05rem; } .summe { margin:.1rem 0 .4rem; }
+  .kalender { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px; }
+  .kalender .wt { font-size:.7rem; color:#4b5563; text-align:center; }
+  .feld { min-width:0; }
+  .zelle { display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; width:100%; min-width:0; height:3.5rem; margin:0;
+           padding:2px 3px; border:2px solid #d1d5db; border-radius:5px; background:#fff; color:#111827; font:inherit; font-size:.75rem; text-align:left; }
+  .kalender.gross .zelle { height:4rem; }
+  .zelle:disabled { opacity:1; cursor:default; }
+  .zelle .kopf, .zelle .unten { display:flex; justify-content:space-between; align-items:center; gap:2px; min-width:0; }
+  .zelle .ortkz { font-size:.65rem; font-weight:700; overflow:hidden; white-space:nowrap; }
+  .zelle .zeichen { font-size:.65rem; font-weight:700; white-space:nowrap; color:var(--gruen); }
+  .zelle .zeichen .abw { color:var(--rot); }
+  .zelle .pille { margin-left:auto; min-width:1.5rem; padding:0 2px; border-radius:999px; background:var(--blau); color:#fff;
+                  font-size:.65rem; font-weight:700; text-align:center; line-height:1.1rem; overflow:hidden; white-space:nowrap; }
+  .zelle .pille:empty { display:none; } .zelle .pille.warn { background:var(--rot); }
+  .zelle .pille.offen { background:#fff; color:var(--blau); border:1.5px dashed var(--blau); line-height:.95rem; }
+  .zelle .schloss { font-size:.6rem; }
+  .zelle.ferien { box-shadow:inset 0 -5px 0 #d97706; }
+  .zelle.heute { outline:3px solid var(--blau); outline-offset:1px; }
+  .zelle.anker { outline:3px dashed var(--blau); outline-offset:1px; }
+  .zelle.offen { outline:3px solid #f59e0b; outline-offset:1px; }
+  .ebene-l .zelle .pille { opacity:.4; } .ebene-n .zelle .ortkz { opacity:.4; }
+  .detail { margin-top:.8rem; padding:.7rem; border:2px solid #f59e0b; border-radius:8px; }
+  .detail[hidden] { display:none; }
+  .detail h2 { margin:0 0 .3rem; font-size:1.05rem; } .detail p { margin:.25rem 0; }
+  .detail .erfasst { color:var(--gruen); } .detail .hinweis { color:var(--rot); }
+  .detail input[type=text] { font-size:1rem; padding:.45rem; width:100%; box-sizing:border-box; }
+  .detail button { min-height:2.75rem; }
+  .speichern { position:fixed; left:0; right:0; bottom:0; padding:.6rem 1rem; background:#fff; border-top:1px solid var(--rand); z-index:10; }
+  .speichern button { width:100%; max-width:40rem; display:block; margin:0 auto; }
+</style>
+{% include "planung/_farben.html" %}
+<script>
+(function () {
+  const form = document.querySelector("form.plankalender");
+  if (!form) return;
+  const DATEN = JSON.parse(document.getElementById("plan-daten").textContent);
+  const FARBEN = DATEN.farben, ORTE = DATEN.orte, PERSONEN = DATEN.personen, heim = DATEN.heim;
+  const ORTNAMEN = DATEN.ortnamen || {}, NAMEN = DATEN.namen || {};
+  const BIS = form.dataset.bis || "Quartalsende";
+  const zellen = Array.from(form.querySelectorAll(".zelle"));
+  const werkzeug = document.getElementById("werkzeug");
+  const feld = (z, e) => z.dataset["f" + e] ? form.elements[z.dataset["f" + e]] : null;
+  const wert = (z, e) => { const f = feld(z, e); return f ? f.value : (z.dataset[e] || ""); };
+  const status = { ebene: werkzeug ? "l" : "d", modus: "nacht", anker: null, wert: { l: null, n: null }, offen: null };
+  let geaendert = 0;
+
+  const datum = z => z.dataset.tag.split("-").reverse().join(".");
+  function name(e, w) { return e === "l" ? (ORTE[w] || "?") : (w ? (PERSONEN[w] || "?") : "–"); }
+  function bemerkung(z) { const f = z.dataset.fr ? form.elements[z.dataset.fr] : null; return f ? f.value.trim() : (z.dataset.bem || ""); }
+  function zeichne(z) {
+    const ort = wert(z, "l"), nacht = wert(z, "n");
+    const farbe = (FARBEN[ort] || "ort-home").replace("ort-", "hell-");
+    z.className = z.className.replace(/\bhell-\S+/g, "").trim() + " " + farbe;
+    z.querySelector(".ortkz").textContent = ORTE[ort] || "";
+    const pille = z.querySelector(".pille"), erfasst = z.dataset.erfasst || "";
+    pille.textContent = nacht ? (PERSONEN[nacht] || "?") : erfasst;
+    pille.classList.toggle("warn", !!nacht && ort !== heim);
+    pille.classList.toggle("offen", !nacht && !!erfasst);
+    const bem = z.querySelector(".bem");
+    if (bem) bem.textContent = bemerkung(z) ? "✎" : "";
+    z.setAttribute("aria-label", datum(z) + ": " + (ORTNAMEN[ort] || name("l", ort)) + ", Nachtwache " + name("n", nacht) +
+      (erfasst && !nacht ? ", erfasst " + erfasst + " (nicht geplant)" : "") + (z.dataset.ferien ? ", Ferien" : ""));
+    if (status.offen === z) fuelle(z);
+  }
+  function fuelle(z) {
+    const d = document.getElementById("detail-" + z.dataset.tag); if (!d) return;
+    const ort = wert(z, "l"), nacht = wert(z, "n");
+    d.querySelector(".d-ort").textContent = ORTNAMEN[ort] || name("l", ort);
+    d.querySelector(".d-nacht").textContent = nacht ? (NAMEN[nacht] || name("n", nacht)) : "keine";
+  }
+  function oeffne(z) {
+    if (status.offen) {
+      status.offen.classList.remove("offen");
+      const alt = document.getElementById("detail-" + status.offen.dataset.tag); if (alt) alt.hidden = true;
+    }
+    if (!z || status.offen === z) { status.offen = null; anleitung(); return; }
+    const d = document.getElementById("detail-" + z.dataset.tag); if (!d) return;
+    status.offen = z; z.classList.add("offen"); fuelle(z); d.hidden = false;
+    d.scrollIntoView({ block: "nearest" }); anleitung();
+  }
+  function summen() {
+    form.querySelectorAll(".kalender").forEach(k => {
+      const orte = {}, personen = {};
+      k.querySelectorAll(".zelle").forEach(z => {
+        const o = ORTE[wert(z, "l")] || "?"; orte[o] = (orte[o] || 0) + 1;
+        const p = wert(z, "n"); if (p) { const kz = PERSONEN[p] || "?"; personen[kz] = (personen[kz] || 0) + 1; }
+      });
+      const teile = Object.entries(orte).map(([k, v]) => k + " " + v);
+      const nw = Object.entries(personen).map(([k, v]) => k + " " + v);
+      const el = form.querySelector('[data-summe="' + k.dataset.monat + '"]');
+      if (el) el.textContent = "Nächte: " + teile.join(" · ") + (nw.length ? "  |  Nachtwachen: " + nw.join(" · ") : "");
+    });
+  }
+  function setze(z, e, w) {
+    const f = feld(z, e);
+    if (!f || f.disabled || f.value === w) return;
+    f.value = w; geaendert++; zeichne(z);
+  }
+  function fertig() {
+    summen();
+    const offen = document.getElementById("offen");
+    if (offen) offen.textContent = geaendert ? "(" + geaendert + " Änderungen)" : "";
+    anleitung();
+  }
+  function anleitung() {
+    const el = document.getElementById("anleitung"); if (!el) return;
+    if (status.ebene === "d") {
+      el.textContent = status.offen ? "Andere Nacht antippen oder dieselbe zum Schliessen."
+        : "Nacht antippen: Ort, Nachtwache, Erfasstes, Hinweise und Bemerkung unter dem Kalender.";
+      return;
+    }
+    const w = name(status.ebene, status.wert[status.ebene]);
+    const zurueck = status.ebene === "l" ? "zu Hause" : "keine Nachtwache";
+    el.textContent = status.modus === "nacht" ? "Nacht antippen = " + w + "; nochmals antippen = " + zurueck + "."
+      : status.modus === "bereich" ? (status.anker === null ? "Erste Nacht antippen (" + w + ")."
+        : "Ab " + datum(status.anker) + ": letzte Nacht antippen.")
+      : "Einen Tag einer fertigen Woche antippen: ihre " + (status.ebene === "l" ? "Orte" : "Nachtwachen") +
+        " gelten für alle folgenden Wochen bis " + BIS + ", Ferien ausgenommen.";
+  }
+  function woche(z) { const d = new Date(z.dataset.tag + "T12:00:00"); d.setDate(d.getDate() - Number(z.dataset.wt)); return d.toDateString(); }
+  function tippe(z) {
+    const e = status.ebene, w = status.wert[e];
+    if (e === "d") { oeffne(z); return; }
+    if (status.modus === "nacht") {
+      const f = feld(z, e); if (!f || f.disabled) return;
+      setze(z, e, f.value === w ? (e === "l" ? heim : "") : w);
+    } else if (status.modus === "bereich") {
+      if (status.anker === null) { status.anker = z; z.classList.add("anker"); anleitung(); return; }
+      const [a, b] = [zellen.indexOf(status.anker), zellen.indexOf(z)].sort((x, y) => x - y);
+      status.anker.classList.remove("anker"); status.anker = null;
+      zellen.slice(a, b + 1).forEach(x => setze(x, e, w));
+    } else {
+      const wo = woche(z), muster = {};
+      let ende = -1;
+      zellen.forEach((x, i) => { if (woche(x) === wo) { muster[x.dataset.wt] = wert(x, e); ende = i; } });
+      zellen.slice(ende + 1).forEach(x => { if (!x.dataset.ferien && x.dataset.wt in muster) setze(x, e, muster[x.dataset.wt]); });
+      waehleModus("nacht");
+    }
+    fertig();
+  }
+  function waehleModus(m) {
+    status.modus = m;
+    if (status.anker) { status.anker.classList.remove("anker"); status.anker = null; }
+    document.querySelectorAll(".modus").forEach(b => { b.classList.toggle("an", b.dataset.modus === m); b.setAttribute("aria-pressed", b.dataset.modus === m); });
+    anleitung();
+  }
+  function waehleEbene(e) {
+    status.ebene = e;
+    if (e !== "d") oeffne(null);
+    form.classList.toggle("ebene-l", e === "l"); form.classList.toggle("ebene-n", e === "n");
+    document.querySelectorAll(".ebene").forEach(b => { b.classList.toggle("an", b.dataset.ebene === e); b.setAttribute("aria-pressed", b.dataset.ebene === e); });
+    document.querySelectorAll(".pinsel").forEach(p => { p.hidden = p.dataset.fuer !== e; });
+    const modi = document.querySelector(".modi"); if (modi) modi.hidden = e === "d";
+    waehleModus(status.modus);
+  }
+  document.querySelectorAll(".pinsel").forEach(p => {
+    const sel = p.querySelector(".gewaehlt") || p.querySelector("[data-wert]");
+    if (sel) status.wert[p.dataset.fuer] = sel.dataset.wert;
+    p.addEventListener("click", ev => {
+      const b = ev.target.closest("[data-wert]"); if (!b) return;
+      p.querySelectorAll("[data-wert]").forEach(x => x.classList.toggle("gewaehlt", x === b));
+      status.wert[p.dataset.fuer] = b.dataset.wert;
+      if (status.modus === "muster") waehleModus("nacht"); else anleitung();
+    });
+  });
+  document.querySelectorAll(".ebene").forEach(b => b.addEventListener("click", () => waehleEbene(b.dataset.ebene)));
+  document.querySelectorAll(".modus").forEach(b => b.addEventListener("click", () => waehleModus(b.dataset.modus)));
+  zellen.forEach(z => {
+    zeichne(z); z.addEventListener("click", () => tippe(z));
+    const f = z.dataset.fr ? form.elements[z.dataset.fr] : null;
+    if (f) f.addEventListener("change", () => { geaendert++; zeichne(z); fertig(); });
+  });
+  document.querySelectorAll(".detail [data-schliessen]").forEach(b => b.addEventListener("click", () => oeffne(null)));
+  if (werkzeug) waehleEbene("l");
+  form.addEventListener("submit", () => { geaendert = 0; });
+  window.addEventListener("beforeunload", ev => { if (geaendert) { ev.preventDefault(); ev.returnValue = ""; } });
+  fertig();
+  form.querySelector(".zelle.heute")?.scrollIntoView({ block: "center" });
+  const fehler = form.querySelector(".detail .errorlist");
+  if (fehler && werkzeug) waehleEbene("d");
+  if (fehler) oeffne(document.querySelector('.zelle[data-tag="' + fehler.closest(".detail").id.slice(7) + '"]'));
+})();
+</script>

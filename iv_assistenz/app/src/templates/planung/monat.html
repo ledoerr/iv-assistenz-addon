@@ -1,58 +1,76 @@
-{% extends "base.html" %}{% load planung %}
+{% extends "base.html" %}
 {% block title %}Planung {{ ansicht.label }}{% endblock %}
 {% block mainklasse %}schmal{% endblock %}
 {% block inhalt %}
 {% if weiter %}<p><a href="{{ weiter }}">‹ zurück</a></p>{% endif %}
 <div class="navi">
   <a class="knopf hell" aria-label="vorheriger Monat" href="{% url 'he:planung' beneficiary.id ansicht.previous.0 ansicht.previous.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">‹</a>
-  <h1 style="margin:0;font-size:1.3rem;text-align:center">Nachtwachen<br>{{ ansicht.label }}</h1>
+  <h1 style="margin:0;font-size:1.3rem;text-align:center">Planung<br>{{ ansicht.label }}</h1>
   <a class="knopf hell" aria-label="nächster Monat" href="{% url 'he:planung' beneficiary.id ansicht.next.0 ansicht.next.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">›</a>
 </div>
-<p class="klein">{{ beneficiary.full_name }} · pro Zeile die Nacht vom genannten Tag auf den nächsten Morgen.
-{% if ansicht.editable %}Kürzel antippen = Nachtwache geplant, «–» = keine.{% else %}Nur lesen; die Verwaltung plant.{% endif %}
-✓ = erfasste Nachtwache, ⚠ = Abweichung oder Hinweis, F = Schulferien.</p>
-{% if ansicht.editable %}<p><a class="knopf" href="{% url 'he:planung_quartal_aktuell' beneficiary.id %}">Quartal im Kalender planen (Ort und Betreuung)</a></p>{% endif %}
-<p><a href="{% url 'he:planung_jahr' beneficiary.id ansicht.school_year %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">Jahresübersicht {{ ansicht.school_year|stringformat:"d" }}/{{ ansicht.school_year|add:1|stringformat:"d"|slice:"2:" }} ›</a></p>
+<p class="klein">{{ beneficiary.full_name }} · jedes Feld ist die Nacht vom genannten Tag auf den nächsten Morgen.
+{% if not ansicht.editable %}Nur lesen; die Verwaltung plant.{% endif %}
+Orte eckig, Nachtwachen rund (gestrichelt = erfasst, nicht geplant); ✓ = erfasst wie geplant, ⚠ = Abweichung oder Hinweis,
+✎ = Bemerkung, unten oranger Balken = Schulferien, 🔒 = gesperrt.</p>
+<p class="klein"><a href="{% url 'he:planung_quartal' beneficiary.id quartal.0 quartal.1 %}">Quartal Q{{ quartal.1 }} {{ quartal.0|stringformat:"d" }} im Kalender</a>
+· <a href="{% url 'he:planung_jahr' beneficiary.id ansicht.school_year %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">Jahresübersicht {{ ansicht.school_year|stringformat:"d" }}/{{ ansicht.school_year|add:1|stringformat:"d"|slice:"2:" }}</a></p>
 {% if assistenz %}<p class="klein">{% for a in assistenz %}<strong>{{ a.abbreviation }}</strong> {{ a.full_name }}{% if not a.active %} (inaktiv){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
 {% elif ansicht.editable %}<div class="meldung">Noch keine Assistenzperson leistet Nachtwachen. In der Anstellung «Leistet Nachtwachen» setzen.</div>{% endif %}
 {% if ansicht.editable %}<form method="post" id="nachfuehren">{% csrf_token %}</form>
 {% if ansicht.to_adopt %}<div class="karte">{{ ansicht.to_adopt }} erfasste Nachtwache{{ ansicht.to_adopt|pluralize:"n" }} {{ ansicht.to_adopt|pluralize:"ist,sind" }} nicht geplant.
-  <button class="breit hell" form="nachfuehren" name="adopt" value="1">In die Planung übernehmen</button></div>{% endif %}
-<details class="karte zeitraum"{% if zeitraum.errors %} open{% endif %}><summary>Ort für mehrere Nächte festlegen</summary>
-  <form method="post">{% csrf_token %}{{ zeitraum.non_field_errors }}
-    <p class="klein">Wie ein HE-Aufenthalt: erste Nacht bis Morgen nach der letzten Nacht. «⌂» = zu Hause. In eingereichten HE-Quartalen gesperrt.</p>
-    <label for="{{ zeitraum.start.id_for_label }}">{{ zeitraum.start.label }}</label>{{ zeitraum.start }}{{ zeitraum.start.errors }}
-    <label for="{{ zeitraum.end.id_for_label }}">{{ zeitraum.end.label }}</label>{{ zeitraum.end }}{{ zeitraum.end.errors }}
-    <div class="wahl ortwahl" role="radiogroup" aria-label="Ort">{% for r in zeitraum.location %}<label class="wahlchip breit">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}</div>{{ zeitraum.location.errors }}
-    <button class="breit" name="range" value="1">Ort speichern</button>
-  </form>
-</details>{% endif %}
-<form method="post">{% csrf_token %}
+  <button class="breit hell" form="nachfuehren" name="adopt" value="1">In die Planung übernehmen</button></div>{% endif %}{% endif %}
+<form method="post" id="monat" class="plankalender" data-bis="Monatsende">{% csrf_token %}
   {{ form.non_field_errors }}
-  <ol class="plan">
-  {% for n, feld, bemerkung, ort in form.bound_rows %}
-    <li class="{% if n.day.weekday >= 5 %}we{% endif %}{% if n.day == ansicht.today %} heute{% endif %}{% if n.holiday %} ferien{% endif %}"{% if n.day == ansicht.today %} id="heute"{% endif %}>
-      <span class="tag">{{ n.day|date:"D d." }}{% if n.holiday %}<span class="ferienchip" title="{{ n.holiday }}">F</span>{% endif %}</span>
-      <span class="ort">{% if not n.at_home %}<span class="ortchip ort voll {{ n.location|ortfarbe }}" title="{{ n.location.name }}">{{ n.location.abbreviation|default:n.location.name }}</span>{% endif %}</span>
-      <span class="wahl" role="radiogroup" aria-label="Nachtwache {{ n.day|date:'d.m.' }}">
-        {% for r in feld %}<label class="wahlchip">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}
-      </span>
-      {% if ort or ansicht.editable and not n.locked %}<div class="extras">{% endif %}
-      {% if ort %}<details class="bemerkung ortwahl-nacht"{% if ort.errors %} open{% endif %}>
-        <summary>{% if n.location_locked %}🔒 Ort (HE-Quartal eingereicht oder vor «HE-Erfassung ab»){% else %}📍 Ort{% endif %}</summary>
-        {% if not n.location_locked %}<span class="wahl" role="radiogroup" aria-label="Ort {{ n.day|date:'d.m.' }}">{% for r in ort %}<label class="wahlchip">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}</span>{% endif %}</details>{% endif %}
-      {% if ansicht.editable and not n.locked %}<details class="bemerkung"{% if n.remark or bemerkung.errors %} open{% endif %}>
-        <summary>✎ Bemerkung</summary>{{ bemerkung.errors }}{{ bemerkung }}</details>{% endif %}
-      {% if ort or ansicht.editable and not n.locked %}</div>{% endif %}
-      {% if n.remark and not ansicht.editable or n.remark and n.locked %}<span class="notiz">✎ {{ n.remark }}</span>{% endif %}
-      {% if n.recorded %}<span class="erfasst">✓ erfasst: {{ n.recorded|join:", " }}{% if n.unplanned %} (nicht geplant){% endif %}{% if n.away_confirmed %} · ausser Haus bestätigt{% endif %}</span>{% endif %}
-      {% for d in n.deviations %}<span class="hinweis">⚠ {{ d }}{% if n.dismissed %} (Vorschlag verworfen){% endif %}</span>{% endfor %}
-      {% if n.hint %}<span class="hinweis">⚠ {{ n.hint }}{% if n.can_confirm_away %}
-        <button class="hell bestaetigen" form="nachfuehren" name="confirm_away" value="{{ n.day.day }}">Bestätigen (z. B. Begleitung im Spital)</button>{% endif %}</span>{% endif %}
-      {% if n.locked %}<span class="hinweis">🔒 Monat eingereicht</span>{% endif %}
-    </li>
+  {% if ansicht.editable %}<div class="werkzeug" id="werkzeug">
+    <div class="ebenen" role="group" aria-label="Was tun">
+      <button type="button" class="ebene an" data-ebene="l" aria-pressed="true">Ort</button>
+      <button type="button" class="ebene" data-ebene="n" aria-pressed="false">Betreuung</button>
+      <button type="button" class="ebene" data-ebene="d" aria-pressed="false">Details</button>
+    </div>
+    <div class="pinsel" data-fuer="l" role="group" aria-label="Ort wählen">
+      {% for loc, label, farbe in orte %}<button type="button" class="ort voll {{ farbe }}{% if forloop.counter == 2 or orte|length == 1 and forloop.first %} gewaehlt{% endif %}" data-wert="{{ loc.id }}" title="{{ loc.name }}" aria-label="{{ loc.name }}">{{ label }}</button>{% endfor %}
+    </div>
+    <div class="pinsel" data-fuer="n" role="group" aria-label="Nachtwache wählen" hidden>
+      {% for a in ansicht.options %}<button type="button" class="person voll{% if forloop.first %} gewaehlt{% endif %}" data-wert="{{ a.employment_id }}" title="{{ a.full_name }}" aria-label="{{ a.full_name }}">{{ a.abbreviation|default:a.first_name }}</button>{% endfor %}
+      <button type="button" class="person{% if not ansicht.options %} gewaehlt{% endif %}" data-wert="" title="keine Nachtwache" aria-label="keine Nachtwache">–</button>
+    </div>
+    <div class="modi" role="group" aria-label="Art">
+      <button type="button" class="modus an" data-modus="nacht" aria-pressed="true">Nacht</button>
+      <button type="button" class="modus" data-modus="bereich" aria-pressed="false">von – bis</button>
+      <button type="button" class="modus" data-modus="muster" aria-pressed="false">Musterwoche</button>
+    </div>
+    <p class="anleitung" id="anleitung" aria-live="polite"></p>
+  </div>{% else %}<p class="anleitung" id="anleitung" aria-live="polite"></p>{% endif %}
+  <p class="klein summe" data-summe="0"></p>
+  <div class="kalender gross" data-monat="0">
+    <span class="wt">Mo</span><span class="wt">Di</span><span class="wt">Mi</span><span class="wt">Do</span><span class="wt">Fr</span><span class="wt">Sa</span><span class="wt">So</span>
+    {% for x in leer %}<span></span>{% endfor %}
+    {% for n, ort, nacht, bemerkung in form.bound_rows %}<div class="feld">
+      <button type="button" class="zelle{% if n.holiday %} ferien{% endif %}{% if n.day == ansicht.today %} heute{% endif %}"{% if n.day == ansicht.today %} id="heute"{% endif %}
+        data-tag="{{ n.day|date:'Y-m-d' }}" data-wt="{{ n.day.weekday }}" data-l="{{ n.location.id }}" data-n="{{ n.employment_id|default_if_none:'' }}"
+        {% if ort %}data-fl="{{ ort.html_name }}" {% endif %}data-fn="{{ nacht.html_name }}"{% if ansicht.editable and not n.locked %} data-fr="{{ bemerkung.html_name }}"{% elif n.remark %} data-bem="{{ n.remark }}"{% endif %}
+        {% if n.unplanned and not n.employment_id %} data-erfasst="{{ n.recorded|join:' ' }}"{% endif %}{% if n.holiday %} data-ferien="1" title="{{ n.holiday }}"{% endif %}>
+        <span class="kopf"><strong>{{ n.day.day }}</strong><span class="ortkz"></span></span>
+        <span class="unten"><span class="zeichen">{% if n.recorded and not n.unplanned %}✓{% endif %}{% if n.deviations or n.hint %}<span class="abw">⚠</span>{% endif %}<span class="bem"></span></span>{% if n.location_locked or n.locked %}<span class="schloss" title="{% if n.location_locked %}Ort gesperrt: HE-Quartal eingereicht oder vor «HE-Erfassung ab»{% else %}Monat eingereicht{% endif %}">🔒</span>{% endif %}<span class="pille"></span></span>
+      </button>{% if ort %}{{ ort }}{% endif %}{{ nacht }}
+    </div>{% endfor %}
+  </div>
+  {% for n, ort, nacht, bemerkung in form.bound_rows %}
+  <div class="detail" id="detail-{{ n.day|date:'Y-m-d' }}" hidden>
+    <h2>Nacht vom {{ n.day|date:"D j.n." }}{% if n.holiday %} · {{ n.holiday }}{% endif %}</h2>
+    <p>Ort: <strong class="d-ort">{{ n.location.name }}</strong></p>
+    <p>Nachtwache geplant: <strong class="d-nacht">{{ n.planned_abbreviation|default:"keine" }}</strong></p>
+    {% if n.recorded %}<p class="erfasst">✓ erfasst: {{ n.recorded|join:", " }}{% if n.unplanned %} (nicht geplant){% endif %}{% if n.away_confirmed %} · ausser Haus bestätigt{% endif %}</p>{% endif %}
+    {% for d in n.deviations %}<p class="hinweis">⚠ {{ d }}{% if n.dismissed %} (Vorschlag verworfen){% endif %}</p>{% endfor %}
+    {% if n.hint %}<p class="hinweis">⚠ {{ n.hint }}</p>{% if n.can_confirm_away and ansicht.editable %}
+      <button type="submit" class="breit hell" form="nachfuehren" name="confirm_away" value="{{ n.day.day }}">Bestätigen (z. B. Begleitung im Spital)</button>{% endif %}{% endif %}
+    {% if n.location_locked %}<p class="klein">🔒 Ort gesperrt: HE-Quartal eingereicht oder vor «HE-Erfassung ab»</p>{% endif %}
+    {% if n.locked %}<p class="klein">🔒 Monat eingereicht</p>{% endif %}
+    {% if ansicht.editable and not n.locked %}<label for="{{ bemerkung.id_for_label }}">Bemerkung (nur zu einer geplanten Nachtwache)</label>{{ bemerkung.errors }}{{ bemerkung }}
+    {% elif n.remark %}<p class="notiz">✎ {{ n.remark }}</p>{% endif %}
+    <button type="button" class="breit hell" data-schliessen>Schliessen</button>
+  </div>
   {% endfor %}
-  </ol>
   <div class="karte">
     <h2 style="margin-top:0;font-size:1.1rem">Nächte {{ ansicht.label }}</h2>
     <table class="summen">
@@ -69,52 +87,14 @@
       {% for location, count in ansicht.by_location %}<tr><td>{% if location.abbreviation %}<strong>{{ location.abbreviation }}</strong> {% endif %}{{ location.name }}</td><td class="zahl" colspan="2">{{ count }}</td></tr>{% endfor %}
       {% for abbreviation, name, planned, count in ansicht.by_assistant %}<tr><td>Nachtwachen <strong>{{ abbreviation }}</strong> {{ name }}</td><td class="zahl">{{ planned }}</td><td class="zahl">{{ count }}</td></tr>{% endfor %}
     </table>
-    <p class="klein" style="margin-bottom:0">Die Summen zählen die erfassten Nachtwachen; «geplant» zum Vergleich. Mit Nachtwache + durch Angehörige = zu Hause, in beiden Spalten.</p>
+    <p class="klein" style="margin-bottom:0">Die Summen gelten für den gespeicherten Stand und zählen die erfassten Nachtwachen; «geplant» zum Vergleich. Mit Nachtwache + durch Angehörige = zu Hause, in beiden Spalten.</p>
   </div>
-  {% if ansicht.editable %}<div class="speichern"><button class="breit">{{ ansicht.label }} speichern</button></div>{% endif %}
+  {% if ansicht.editable %}<div class="speichern"><button class="breit">{{ ansicht.label }} speichern <span id="offen"></span></button></div>{% endif %}
 </form>
+{{ daten|json_script:"plan-daten" }}
 <style>
   .summen { width:100%; } .summen .zahl { width:4.2rem; text-align:right; }
-  .summen tr.kopf th { font-size:.8rem; font-weight:600; color:#6b7280; }
-  .plan { list-style:none; padding:0; margin:0 0 1rem; }
-  form { padding-bottom:4rem; }
-  .plan .erfasst { grid-column:2 / -1; font-size:.85rem; color:var(--gruen); }
-  .plan .bemerkung, .plan .notiz { grid-column:2 / -1; font-size:.9rem; }
-  .plan .bemerkung summary { min-height:2.75rem; line-height:2.75rem; color:var(--blau); cursor:pointer; }
-  .plan .bemerkung input { font-size:1rem; padding:.45rem; }
-  .plan .bestaetigen { display:block; min-height:2.75rem; margin:.25rem 0; padding:.3rem .6rem; font-size:.9rem; }
-  .plan li { display:grid; grid-template-columns:3.6rem 2.6rem 1fr; align-items:center; gap:.3rem;
-             padding:.25rem .2rem; border-bottom:1px solid var(--rand); }
-  .plan li.we { background:var(--grau); } .plan li.we .tag { font-weight:700; }
-  .plan li.ferien { box-shadow:inset 6px 0 0 #d97706; }
-  .ferienchip { display:block; width:max-content; margin-top:.1rem; padding:0 .3rem; border-radius:4px; background:#fef3c7;
-                color:#92400e; font-size:.75rem; font-weight:700; }
-  .plan li.heute { outline:3px solid var(--blau); outline-offset:-3px; }
-  .plan .hinweis { grid-column:2 / -1; font-size:.85rem; color:var(--rot); }
-  .ortchip { display:inline-block; min-width:2.2rem; text-align:center; padding:.2rem .3rem; font-size:.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:2.6rem; }
-  .plan .extras { grid-column:2 / -1; display:flex; flex-wrap:wrap; column-gap:1.2rem; }
-  .plan .extras details[open] { flex-basis:100%; }
-  .zeitraum form { padding-bottom:0; }
-  .zeitraum summary { min-height:2.75rem; line-height:2.75rem; color:var(--blau); cursor:pointer; font-weight:600; }
-  .zeitraum .ortwahl { margin:.5rem 0; }
-  .wahlchip.breit span { padding:0 .6rem; }
-  /* PLA-12: Orte eckig und grau, Personen rund und blau */
-  .ortwahl .wahlchip span, .ortwahl-nacht .wahlchip span { border-radius:4px; border-color:#374151; color:#374151; }
-  .ortwahl .wahlchip input:checked + span, .ortwahl-nacht .wahlchip input:checked + span { background:#374151; color:#fff; }
-  .plan > li > .wahl .wahlchip span { border-radius:999px; }
-  .wahl { display:flex; flex-wrap:wrap; gap:.3rem; }
-  .wahlchip { margin:0; }
-  .wahlchip input { position:absolute; opacity:0; width:1px; height:1px; }
-  .wahlchip span { display:inline-block; min-width:2.75rem; min-height:2.75rem; line-height:2.75rem; text-align:center;
-                   border:1px solid var(--blau); border-radius:8px; color:var(--blau); background:#fff; font-weight:600; }
-  .wahlchip input:checked + span { background:var(--blau); color:#fff; }
-  .wahlchip input:focus-visible + span { outline:3px solid #f59e0b; }
-  .wahlchip input:disabled + span { opacity:.45; }
-  .wahlchip input:disabled:checked + span { opacity:1; }
-  .speichern { position:fixed; left:0; right:0; bottom:0; padding:.6rem 1rem; background:#fff;
-               border-top:1px solid var(--rand); z-index:10; }
-  .speichern button { width:100%; max-width:40rem; display:block; margin:0 auto; }
+  .summen tr.kopf th { font-size:.8rem; font-weight:600; color:#4b5563; }
 </style>
-{% include "planung/_farben.html" %}
-<script>document.getElementById("heute")?.scrollIntoView({block: "center"});</script>
+{% include "planung/_kalender.html" %}
 {% endblock %}

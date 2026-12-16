@@ -1,8 +1,8 @@
 """PLA-03: Planung der Nachtwachen pro Monat – Verwaltung plant, Angehörige lesen (PLA-02).
 PLA-06/07: Jahresübersicht pro Schuljahr mit Summen, lesend für Verwaltung und Angehörige.
 
-Für das Mobiltelefon im Hochformat gebaut (PLA-12): eine Zeile pro Nacht, Auswahl der Assistenzperson mit einem
-Tipp, Speichern unten fixiert. Fremde Mandanten → 404.
+Für das Mobiltelefon im Hochformat gebaut (PLA-12): Monat und Quartal als Kalender mit Pinsel (PLA-14),
+Speichern unten fixiert. Fremde Mandanten → 404.
 """
 
 from urllib.parse import urlencode
@@ -18,7 +18,6 @@ from managers.planning import PlanningManager
 from utilities import clock
 from utilities.periods import get_current_quarter
 from utilities.errors import InvalidInput, NotFound, RuleViolation
-from web.common.forms import date_input
 from web.common.security import safe_next
 from web.common.templatetags.planung import ortfarbe
 
@@ -32,54 +31,56 @@ def location_label(location) -> str:
 
 
 class PlanMonthForm(forms.Form):
-    """Pro Nacht `night_<tag>`: Kürzel der Assistenzperson oder «–» (keine Nachtwache), dazu `remark_<tag>`:
-    Bemerkung zur geplanten Nachtwache (PLA-01) und für die Verwaltung `location_<tag>`: Ort der Nacht (PLA-13)."""
+    """PLA-03/PLA-13/PLA-01: pro Nacht `night_<tag>` (Anstellung oder leer = keine Nachtwache), für die Verwaltung
+    `location_<tag>` (Ort der Nacht) und `remark_<tag>` (Bemerkung zur geplanten Nachtwache). Ort und Nachtwache
+    setzt der Kalender per Pinsel (verborgene Felder, wie im Quartal PLA-14); gesperrte Nächte erhalten gesperrte
+    Felder."""
 
     def __init__(self, *args, view, **kwargs):
         super().__init__(*args, **kwargs)
         options = [(str(a.employment_id), a.abbreviation or a.first_name) for a in view.options]
         places = [(str(loc.id), location_label(loc)) for loc in view.locations]
-        self.rows = []
+        self.nights = view.nights
         for n in view.nights:
+            d = n.day.day
             if view.editable:
-                self.fields[f"location_{n.day.day}"] = forms.TypedChoiceField(
+                self.fields[f"location_{d}"] = forms.TypedChoiceField(
                     label=f"Ort {n.day:%d.%m.}", choices=places, coerce=int, initial=str(n.location.id),
-                    required=False, empty_value=None,
-                    widget=forms.RadioSelect, disabled=n.location_locked)
+                    required=False, empty_value=None, widget=forms.HiddenInput, disabled=n.location_locked)
             current = str(n.employment_id) if n.employment_id is not None else NONE
             choices = [(NONE, "–")] + options
             if current and current not in {value for value, _ in options}:
                 choices.append((current, n.planned_abbreviation or "?"))
-            name = f"night_{n.day.day}"
             disabled = not view.editable or n.locked
-            self.fields[name] = forms.ChoiceField(
-                label=f"{n.day:%d.%m.}", choices=choices, required=False, initial=current,
-                widget=forms.RadioSelect, disabled=disabled)
-            self.fields[f"remark_{n.day.day}"] = forms.CharField(
-                label=f"Bemerkung {n.day:%d.%m.}", required=False, initial=n.remark, max_length=REMARK_MAX_LENGTH,
+            self.fields[f"night_{d}"] = forms.ChoiceField(
+                label=f"Nachtwache {n.day:%d.%m.}", choices=choices, required=False, initial=current,
+                widget=forms.HiddenInput, disabled=disabled)
+            self.fields[f"remark_{d}"] = forms.CharField(
+                label="Bemerkung", required=False, initial=n.remark, max_length=REMARK_MAX_LENGTH,
                 disabled=disabled, widget=forms.TextInput(attrs={"placeholder": "z. B. Übergabe 21 Uhr"}))
-            self.rows.append((n, name))
 
     def bound_rows(self):
-        return [(n, self[name], self[f"remark_{n.day.day}"],
-                 self[f"location_{n.day.day}"] if f"location_{n.day.day}" in self.fields else None)
-                for n, name in self.rows]
+        """Pro Nacht: Nacht, Feld Ort (nur Verwaltung, sonst None), Feld Nachtwache, Feld Bemerkung."""
+        return [(n, self[f"location_{n.day.day}"] if f"location_{n.day.day}" in self.fields else None,
+                 self[f"night_{n.day.day}"], self[f"remark_{n.day.day}"]) for n in self.nights]
+
+    def _open(self, prefix):
+        return [(n.day, f"{prefix}_{n.day.day}") for n in self.nights
+                if f"{prefix}_{n.day.day}" in self.fields and not self.fields[f"{prefix}_{n.day.day}"].disabled]
 
     def to_input(self) -> dict:
         """Nacht → Anstellung (None = keine Nachtwache); gesperrte Nächte bleiben aussen vor."""
-        return {n.day: (int(self.cleaned_data[name]) if self.cleaned_data[name] else None)
-                for n, name in self.rows if not self.fields[name].disabled}
+        return {day: int(self.cleaned_data[name]) if self.cleaned_data[name] else None
+                for day, name in self._open("night")}
 
     def to_locations(self) -> dict:
-        """PLA-13: Nacht → Ort; Nächte in eingereichten HE-Quartalen bleiben aussen vor."""
-        chosen = {n.day: self.cleaned_data.get(f"location_{n.day.day}") for n, _ in self.rows
-                  if f"location_{n.day.day}" in self.fields and not self.fields[f"location_{n.day.day}"].disabled}
-        return {day: location for day, location in chosen.items() if location is not None}  # ohne Angabe: bleibt
+        """PLA-13: Nacht → Ort; Nächte in eingereichten HE-Quartalen und ohne Angabe bleiben aussen vor."""
+        return {day: self.cleaned_data[name] for day, name in self._open("location")
+                if self.cleaned_data[name] is not None}
 
     def to_remarks(self) -> dict:
         """PLA-01: Nacht → Bemerkung; gesperrte Nächte bleiben aussen vor."""
-        return {n.day: self.cleaned_data[f"remark_{n.day.day}"] for n, name in self.rows
-                if not self.fields[name].disabled}
+        return {day: self.cleaned_data[name] for day, name in self._open("remark")}
 
 
 class PlanQuarterForm(forms.Form):
@@ -121,19 +122,6 @@ class PlanQuarterForm(forms.Form):
         return {day: self.cleaned_data[name] for day, name in self._open("l") if self.cleaned_data[name] is not None}
 
 
-class LocationRangeForm(forms.Form):
-    """PLA-13: Ort für mehrere Nächte (wie ein HE-Aufenthalt: erste Nacht bis Morgen nach der letzten Nacht)."""
-
-    start = forms.DateField(label="von (erste Nacht)", widget=date_input())
-    end = forms.DateField(label="bis (Rückkehr)", widget=date_input(),
-                          help_text="Morgen nach der letzten Nacht; diese Nacht zählt nicht mehr.")
-    location = forms.TypedChoiceField(label="Ort", coerce=int, widget=forms.RadioSelect)
-
-    def __init__(self, *args, view, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["location"].choices = [(str(loc.id), f"{location_label(loc)} {loc.name}") for loc in view.locations]
-
-
 def _manager(request, tenant_id) -> PlanningManager:
     try:
         return PlanningManager(AccessManager.get_context(request.user, tenant_id=tenant_id))
@@ -168,22 +156,7 @@ def month_plan(request, insured_person_id, year, month):
         return redirect("he:aktuell")
     if request.method == "POST" and view.editable and ("adopt" in request.POST or "confirm_away" in request.POST):
         return _update_from_recorded(request, manager, view)
-    posted = request.method == "POST" and view.editable
-    range_form = LocationRangeForm(request.POST if posted and "range" in request.POST else None, view=view,
-                                   prefix="range")
-    if range_form.is_bound:
-        if range_form.is_valid():
-            d = range_form.cleaned_data
-            try:
-                changes = manager.plan_location(d["start"], d["end"], d["location"])
-            except RuleViolation as e:  # auch InvalidInput
-                range_form.add_error(None, str(e))
-            else:
-                messages.success(request, f"Ort gespeichert: {changes} Nächte geändert." if changes
-                                 else "Ort: keine Änderung.")
-                return redirect(request.get_full_path())
-        posted = False
-    form = PlanMonthForm(request.POST if posted else None, view=view)
+    form = PlanMonthForm(request.POST if request.method == "POST" and view.editable else None, view=view)
     if form.is_bound and form.is_valid():
         try:
             changes = manager.plan_month(year, month, form.to_input(), form.to_remarks(), form.to_locations())
@@ -197,9 +170,26 @@ def month_plan(request, insured_person_id, year, month):
             return redirect(request.get_full_path())
     return render(request, "planung/monat.html", {
         "beneficiary": view.tenant, "ansicht": view, "form": form, "weiter": safe_next(request, ""),
-        "zeitraum": range_form,
+        "orte": [(loc, location_label(loc), ortfarbe(loc)) for loc in view.locations],
+        "daten": _calendar_data(view), "leer": range(view.nights[0].day.weekday()),
+        "quartal": get_current_quarter(view.nights[0].day),
         "assistenz": sorted(view.assistants.values(), key=lambda a: a.abbreviation),
     })
+
+
+def _calendar_data(view) -> dict:
+    """PLA-12/14: Farben, Kürzel und Namen für den Kalender (Monat und Quartal)."""
+    return {
+        "farben": {str(loc.id): ortfarbe(loc) for loc in view.locations},
+        "orte": {str(loc.id): location_label(loc) for loc in view.locations},
+        "ortnamen": {str(loc.id): loc.name for loc in view.locations},
+        "personen": {**{str(n.employment_id): n.planned_abbreviation or "?" for n in view.nights
+                        if n.employment_id is not None},
+                     **{str(e): a.abbreviation or a.first_name for e, a in view.assistants.items()}},
+        "namen": {str(e): f"{a.full_name} ({a.abbreviation})" if a.abbreviation else a.full_name
+                  for e, a in view.assistants.items()},
+        "heim": next((str(loc.id) for loc in view.locations if loc.default), ""),
+    }
 
 
 def _update_from_recorded(request, manager, view):
@@ -253,14 +243,7 @@ def quarter_plan(request, insured_person_id, year, quarter):
     return render(request, "planung/quartal.html", {
         "beneficiary": view.tenant, "ansicht": view, "form": form, "weiter": safe_next(request, ""),
         "orte": [(loc, location_label(loc), ortfarbe(loc)) for loc in view.locations],
-        "daten": {
-            "farben": {str(loc.id): ortfarbe(loc) for loc in view.locations},
-            "orte": {str(loc.id): location_label(loc) for loc in view.locations},
-            "personen": {**{str(n.employment_id): n.planned_abbreviation or "?" for n in view.nights
-                            if n.employment_id is not None},
-                         **{str(e): a.abbreviation or a.first_name for e, a in view.assistants.items()}},
-            "heim": next((str(loc.id) for loc in view.locations if loc.default), ""),
-        },
+        "daten": _calendar_data(view),
     })
 
 
