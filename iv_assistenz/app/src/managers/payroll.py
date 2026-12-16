@@ -486,8 +486,10 @@ class _OdsImport:
                 self.warnings.append(f"Akonto-Jahreslohn {year}: App {existing[year]}, ODS {wage}; der Wert der App "
                                      "bleibt.")
         if any(m.nights for m in months) and not self.master.get_employment(employment_id).night_shifts:
-            self.warnings.append("Die ODS enthält Nachtwachen, die Anstellung erlaubt keine (ERF-14); die Nächte "
-                                 "werden trotzdem übernommen.")
+            # ERF-14/PLA-02: wer laut ODS Nachtwachen geleistet hat, leistet sie; sonst fehlt die Person in der
+            # Planung und kann keine Nachtwachen erfassen, obwohl die übernommenen Monate welche enthalten.
+            self.master.save_record("employment", None, {"night_shifts": True}, employment_id)
+            self.changes.append("Anstellung: «Leistet Nachtwachen» gesetzt (die ODS enthält Nachtwachen)")
 
     def record_shifts(self, m: ods_import.OdsMonth) -> None:
         for s in m.shifts:

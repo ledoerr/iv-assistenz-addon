@@ -43,6 +43,10 @@ class InsuredPerson(models.Model):
                              help_text="Erste Nacht mit Anspruch; davor wird nichts abgerechnet.")
     helplessness_allowance_until = models.DateField("HE bis", null=True, blank=True,
                               help_text="Morgen nach der letzten Nacht mit Anspruch (leer = unbefristet).")
+    helplessness_allowance_recording_from = models.DateField(
+        "HE-Erfassung ab", null=True, blank=True,
+        help_text="Erstes Quartal, das in der App erfasst und eingereicht wird (HE-14). Frühere Quartale sind "
+                  "gesperrt und werden nicht angeboten; «HE ab» bleibt für die Berechnung massgebend.")
     abbreviation = abbreviation_field("Zwei Buchstaben für Planung und Übersicht, eindeutig unter den Mandanten einer Verwaltung; leer = Vorschlag der App.")
     recording_from = models.DateField(
         "Erfassung ab", null=True, blank=True,

@@ -109,7 +109,8 @@ class QuarterView:
     #: Berechnung mit Beträgen, nur für die Verwaltung
     result: engine.Quarter | None
     error: str | None
-    previous: tuple[int, int]
+    #: None = vorheriges Quartal liegt vor «HE-Erfassung ab» (HE-14) und wird nicht angeboten
+    previous: tuple[int, int] | None
     next: tuple[int, int]
     #: gültiger HE-Ansatz für die letzte Nacht des Quartals, nur für die Verwaltung
     rate: HelplessnessAllowanceRate | None = None
@@ -118,6 +119,8 @@ class QuarterView:
     suggested_start: date | None = None
     #: HE-12: Versionen, neueste zuerst; nur für die Verwaltung
     versions: list[QuarterVersion] = field(default_factory=list)
+    #: HE-14: Meldung, wenn das Quartal vor «HE-Erfassung ab» liegt (gesperrt, nicht einreichbar)
+    before_recording: str = ""
 
 
 @dataclass(frozen=True)
@@ -149,11 +152,14 @@ class MonthView:
     nights: list[MonthNight]
     #: wählbare Orte, Standardort zuerst
     locations: list[Location]
-    previous: tuple[int, int]
+    #: None = vorheriger Monat liegt vor «HE-Erfassung ab» (HE-14)
+    previous: tuple[int, int] | None
     next: tuple[int, int]
     quarter: tuple[int, int]
     #: Spitalaufenthalte im Monat ohne Bestätigung
     unconfirmed_stays: list[Stay] = field(default_factory=list)
+    #: HE-14: Meldung, wenn der Monat vor «HE-Erfassung ab» liegt
+    before_recording: str = ""
 
 
 @dataclass(frozen=True)
@@ -252,14 +258,17 @@ class HelplessnessAllowanceManager:
             rate = next((r for r in reversed(self._ha.list_rates()) if r.valid_from <= last_night), None)
         today = clock.today()
         previous, following = get_adjacent_quarters(year, quarter)
+        recording_from = self._recording_from
         return QuarterView(
             tenant, year, quarter, status, administration,
-            locked=rules.is_quarter_locked([(year, quarter)], [(year, quarter)] if status.submitted else []),
+            locked=rules.is_quarter_locked([(year, quarter)], [(year, quarter)] if status.submitted else [],
+                                           recording_from),
+            before_recording=self._describe_before_recording([(year, quarter)]),
             stays=sorted(self._ha.list_stays(start, end), key=lambda s: s.start),
             nights_by_location=by_location, nights=None if result is None else result.nights,
             nights_by_column=None if result is None else result.count_nights_by_column(),
-            result=result if administration else None, error=error, previous=previous, next=following,
-            rate=rate, start=start, suggested_start=today if get_current_quarter(today) == (year, quarter) else start,
+            result=result if administration else None, error=error, previous=None if rules.is_before_ha_recording(previous, recording_from) else previous,
+            next=following, rate=rate, start=start, suggested_start=today if get_current_quarter(today) == (year, quarter) else start,
             versions=self._ha.list_quarter_versions(year, quarter) if administration else [])
 
     def show_overview(self) -> OverviewView:
@@ -269,7 +278,8 @@ class HelplessnessAllowanceManager:
         year, quarter = get_current_quarter(clock.today())
         quarters, ha_from = [], tenant.helplessness_allowance_from
         for _ in range(QUARTERS_IN_OVERVIEW):
-            if ha_from and get_quarter_bounds(year, quarter)[1] <= ha_from:
+            if (ha_from and get_quarter_bounds(year, quarter)[1] <= ha_from
+                    or rules.is_before_ha_recording((year, quarter), self._recording_from)):
                 break
             try:
                 result, error = self.compile_quarter(year, quarter), None
@@ -327,6 +337,7 @@ class HelplessnessAllowanceManager:
             raise RuleViolation(str(e))
         used = {n.location.key for n in nights}
         previous, following = get_adjacent_months(year, month)
+        before_previous = rules.is_before_ha_recording(get_current_quarter(previous), self._recording_from)
         return MonthView(
             self._master.get_tenant(self.context.tenant_id), year, month, f"{MONTH_NAMES[month - 1]} {year}",
             locked=self._locked(start, end),
@@ -334,8 +345,9 @@ class HelplessnessAllowanceManager:
                                n.location.category == engine.HOSPITAL and n.category == engine.NO_ALLOWANCE)
                     for n in nights],
             locations=[loc for loc in locations if loc.default or loc.active or loc.id in used],
-            previous=(previous.year, previous.month), next=(following.year, following.month),
-            quarter=get_current_quarter(start),
+            previous=None if before_previous else (previous.year, previous.month),
+            next=(following.year, following.month), quarter=get_current_quarter(start),
+            before_recording=self._describe_before_recording([get_current_quarter(start)]),
             unconfirmed_stays=sorted((s for s in stays if s.location_category == engine.HOSPITAL
                                       and not s.parents_presence_confirmed), key=lambda s: s.start))
 
@@ -345,7 +357,7 @@ class HelplessnessAllowanceManager:
         Nächte ohne Angabe gelten als zu Hause. Liefert die Zahl der geänderten Aufenthalte."""
         start, end = self._month(year, month)
         if self._locked(start, end):
-            raise RuleViolation(self.locked_message)
+            raise RuleViolation(self.describe_lock(start, end))
         locations = {loc.id: _location(loc) for loc in self._ha.list_locations()}
         default = next(loc for loc in self._ha.list_locations() if loc.default)
         unknown = {d for d, loc in nights.items() if loc not in locations or not start <= d < end}
@@ -379,19 +391,20 @@ class HelplessnessAllowanceManager:
 
     def record_stay(self, data: StayInput) -> int:
         if self._locked(data.start, data.end):
-            raise RuleViolation(self.locked_message)
+            raise RuleViolation(self.describe_lock(data.start, data.end))
         return self._ha.record_stay(_stay_data(data))
 
     def update_stay(self, stay_id: int, data: StayInput) -> None:
         old = self._ha.get_stay(stay_id)
-        if self._locked(old.start, old.end) or self._locked(data.start, data.end):
-            raise RuleViolation(self.locked_message)
+        for start, end in ((old.start, old.end), (data.start, data.end)):
+            if self._locked(start, end):
+                raise RuleViolation(self.describe_lock(start, end))
         self._ha.update_stay(stay_id, _stay_data(data))
 
     def delete_stay(self, stay_id: int) -> None:
         old = self._ha.get_stay(stay_id)
         if self._locked(old.start, old.end):
-            raise RuleViolation(self.locked_message)
+            raise RuleViolation(self.describe_lock(old.start, old.end))
         self._ha.delete_stay(stay_id)
 
     # --- Ort nach Muster (HE-13) -------------------------------------------------------------------
@@ -410,7 +423,8 @@ class HelplessnessAllowanceManager:
             last = self._month(max(plan.changes).year, max(plan.changes).month)[1]
             old = [_stay(s, locations) for s in self._ha.list_stays(first - timedelta(days=1), last + timedelta(days=1))]
             new = engine.plan_nights(old, plan.changes, default,
-                                     lambda day: rules.is_quarter_locked([get_current_quarter(day)], submitted))
+                                     lambda day: rules.is_quarter_locked([get_current_quarter(day)], submitted,
+                                                                         self._recording_from))
             removed, added = engine.compare_stays(old, new)
             self._ha.replace_stays([s.key for s in removed],
                                    [StayData(s.location.key, s.start, s.end, s.remark, s.parents_presence_confirmed)
@@ -437,7 +451,8 @@ class HelplessnessAllowanceManager:
         except ValueError as e:
             raise RuleViolation(str(e))
         submitted = self._ha.list_submitted_quarters()
-        locked = {day for day in current if rules.is_quarter_locked([get_current_quarter(day)], submitted)}
+        locked = {day for day in current
+                  if rules.is_quarter_locked([get_current_quarter(day)], submitted, self._recording_from)}
         stored = self._planning.list_school_holidays(data.start, data.end + timedelta(days=1))
         holidays = school_holidays.mark_holidays(
             [school_holidays.Holiday(h.name, h.first_day, h.last_day) for h in stored],
@@ -454,6 +469,9 @@ class HelplessnessAllowanceManager:
         """HE-12: Quartal einreichen = neue Version mit Snapshot und Kontrollblatt; danach gesperrt für alle."""
         _check_quarter(quarter)
         self.context.require_administration()
+        before = self._describe_before_recording([(year, quarter)])
+        if before:
+            raise RuleViolation(before)
         if data.submitted_on > clock.today():
             raise InvalidInput({"submitted_on": ["Das Datum liegt in der Zukunft."]})
         if data.amount_submitted is not None and data.amount_submitted < 0:
@@ -504,10 +522,30 @@ class HelplessnessAllowanceManager:
     def locked_message(self) -> str:
         return LOCKED_MESSAGE_ADMINISTRATION if self._administration else LOCKED_MESSAGE
 
+    def describe_lock(self, start: date, end: date) -> str:
+        """Meldung zu einem gesperrten Zeitraum: vor «HE-Erfassung ab» (HE-14) oder eingereicht (HE-08/HE-12)."""
+        return (self._describe_before_recording(list_quarters_of(start, end)) if end > start else "") \
+            or self.locked_message
+
+    @property
+    def _recording_from(self) -> tuple[int, int] | None:
+        """HE-14: erstes Quartal in der App (Jahr, Quartal), None = keine Einschränkung."""
+        if not hasattr(self, "_recording_quarter"):
+            first = self._master.get_tenant(self.context.tenant_id).helplessness_allowance_recording_from
+            self._recording_quarter = get_current_quarter(first) if first else None
+        return self._recording_quarter
+
+    def _describe_before_recording(self, quarters) -> str:
+        recording_from = self._recording_from
+        if any(rules.is_before_ha_recording(q, recording_from) for q in quarters):
+            return rules.describe_ha_recording_start(recording_from)
+        return ""
+
     def _locked(self, start: date, end: date) -> bool:
         if end <= start:
             return False  # ungültiger Zeitraum; meldet die Prüfung beim Speichern
-        return rules.is_quarter_locked(list_quarters_of(start, end), self._ha.list_submitted_quarters())
+        return rules.is_quarter_locked(list_quarters_of(start, end), self._ha.list_submitted_quarters(),
+                                       self._recording_from)
 
 
 def _check_quarter(quarter: int) -> None:

@@ -140,11 +140,23 @@ def describe_follow_up_errors(errors: dict[str, str]) -> str:
     return f"Folgetag: {' '.join(errors.values())}"
 
 
-def is_quarter_locked(quarters: Iterable[tuple[int, int]], submitted: Iterable[tuple[int, int]]) -> bool:
+def is_quarter_locked(quarters: Iterable[tuple[int, int]], submitted: Iterable[tuple[int, int]],
+                      recording_from: tuple[int, int] | None = None) -> bool:
     """HE-08, HE-12: Nach dem Einreichen eines Quartals ändert niemand dessen Aufenthalte, auch die Verwaltung
     nicht; sie öffnet dafür eine Korrektur (neue Version). `quarters` sind die Quartale, in die eine Nacht des
-    Aufenthalts fällt."""
-    return bool(set(quarters) & set(submitted))
+    Aufenthalts fällt. HE-14: Quartale vor `recording_from` (Jahr, Quartal) sind ebenso gesperrt."""
+    quarters = set(quarters)
+    return bool(quarters & set(submitted)) or any(is_before_ha_recording(q, recording_from) for q in quarters)
+
+
+def is_before_ha_recording(quarter: tuple[int, int], recording_from: tuple[int, int] | None) -> bool:
+    """HE-14: Quartal liegt vor «HE-Erfassung ab» (Jahr, Quartal) und wird nicht in der App erfasst."""
+    return recording_from is not None and quarter < recording_from
+
+
+def describe_ha_recording_start(recording_from: tuple[int, int]) -> str:
+    return (f"Quartale vor Q{recording_from[1]} {recording_from[0]} werden nicht in der App erfasst "
+            "(HE-Erfassung ab).")
 
 
 def list_allowed_fields(fields: Sequence[str], system_only: Iterable[str], *,

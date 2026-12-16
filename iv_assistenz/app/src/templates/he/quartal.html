@@ -3,7 +3,7 @@
 {% block mainklasse %}schmal{% endblock %}
 {% block inhalt %}
 <div class="navi">
-  <a class="knopf hell" href="{% url 'he:quartal' beneficiary.id vor.0 vor.1 %}">‹</a>
+  {% if vor %}<a class="knopf hell" href="{% url 'he:quartal' beneficiary.id vor.0 vor.1 %}">‹</a>{% else %}<span class="knopf hell" aria-hidden="true" style="visibility:hidden">‹</span>{% endif %}
   <h1 style="margin:0">Q{{ quarter }} {{ year|stringformat:"d" }}</h1>
   <a class="knopf hell" href="{% url 'he:quartal' beneficiary.id nach.0 nach.1 %}">›</a>
 </div>
@@ -29,6 +29,7 @@
   <a href="{% url 'he:planung_jahr_aktuell' beneficiary.id %}">Jahresübersicht ›</a></p>
 
 {% if form %}<div class="karte"><h2 style="margin-top:0">Abwesenheit erfassen</h2>{% include "he/_aufenthalt_form.html" %}</div>
+{% elif vor_erfassung %}<div class="meldung">{{ vor_erfassung }}</div>
 {% elif gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt. Eine Korrektur öffnet die Verwaltung auf der HE-Seite des Quartals.</div>{% endif %}
 
 <h2>Erfasste Aufenthalte</h2>

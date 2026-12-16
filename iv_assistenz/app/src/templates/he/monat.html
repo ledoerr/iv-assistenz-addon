@@ -4,12 +4,13 @@
 {% block inhalt %}
 <p><a href="{% if weiter %}{{ weiter }}{% else %}{% url 'he:quartal' beneficiary.id ansicht.quarter.0 ansicht.quarter.1 %}{% endif %}">‹ zurück</a></p>
 <div class="navi">
-  <a class="knopf hell" href="{% url 'he:monat' beneficiary.id ansicht.previous.0 ansicht.previous.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">‹</a>
+  {% if ansicht.previous %}<a class="knopf hell" href="{% url 'he:monat' beneficiary.id ansicht.previous.0 ansicht.previous.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">‹</a>{% else %}<span class="knopf hell" aria-hidden="true" style="visibility:hidden">‹</span>{% endif %}
   <h1 style="margin:0">{{ ansicht.label }}</h1>
   <a class="knopf hell" href="{% url 'he:monat' beneficiary.id ansicht.next.0 ansicht.next.1 %}{% if weiter %}?next={{ weiter|urlencode }}{% endif %}">›</a>
 </div>
 <p>Wo hat <strong>{{ beneficiary.full_name }}</strong> die Nacht verbracht? Pro Zeile die Nacht vom genannten Tag auf den nächsten Morgen.</p>
-{% if gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt. Eine Korrektur öffnet die Verwaltung auf der HE-Seite des Quartals.</div>{% endif %}
+{% if ansicht.before_recording %}<div class="meldung">{{ ansicht.before_recording }}</div>
+{% elif gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt. Eine Korrektur öffnet die Verwaltung auf der HE-Seite des Quartals.</div>{% endif %}
 {% for s in ansicht.unconfirmed_stays %}<div class="meldung">Spital {{ s.start|date:"d.m." }}–{{ s.end|date:"d.m.Y" }}: ohne Bestätigung, dass die Anwesenheit der Eltern notwendig war, werden diese Nächte nicht vergütet.
   {% if not gesperrt %}<a href="{% url 'he:bearbeiten' s.id %}?next={{ request.get_full_path|urlencode }}">Bestätigung eintragen</a>{% endif %}</div>{% endfor %}
 <form method="post">{% csrf_token %}

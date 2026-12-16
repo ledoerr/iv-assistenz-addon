@@ -85,7 +85,7 @@ def quarter(request, tenant, year, quarter):
         "insured_person": tenant, "bereich": "he", "beneficiary": view.tenant, "year": year, "quarter": quarter,
         "q": view.result, "fehler": view.error, "form": form if not view.locked else None,
         "submit_form": submit_form, "reopen_form": reopen_form, "versions": receipt_forms,
-        "status": status, "gesperrt": view.locked, "vor": view.previous, "nach": view.next, "ansatz": view.rate,
+        "status": status, "gesperrt": view.locked, "vor_erfassung": view.before_recording, "vor": view.previous, "nach": view.next, "ansatz": view.rate,
         "stays": view.stays, "months": MONTHS_OF_QUARTER[quarter - 1], "spalten": view.nights_by_column,
         "monate": [(m, MONTH_NAMES[m - 1]) for m in range(3 * quarter - 2, 3 * quarter + 1)],
     })

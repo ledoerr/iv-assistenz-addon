@@ -31,7 +31,7 @@
       <p class="klein tage">{% for d in vorschau.holiday %}<span class="tag">{{ d|date:"D d.m." }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     {% if vorschau.occupied %}<p><strong>{{ vorschau.occupied|length }} ausgelassen</strong> (schon an einem anderen Ort):</p>
       <p class="klein tage">{% for d in vorschau.occupied %}<span class="tag">{{ d|date:"D d.m." }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-    {% if vorschau.locked %}<p><strong>{{ vorschau.locked|length }} ausgelassen</strong> (Quartal eingereicht und gesperrt):</p>
+    {% if vorschau.locked %}<p><strong>{{ vorschau.locked|length }} ausgelassen</strong> (Quartal eingereicht bzw. vor «HE-Erfassung ab», gesperrt):</p>
       <p class="klein tage">{% for d in vorschau.locked %}<span class="tag">{{ d|date:"D d.m." }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     {% if form.cleaned_data.skip_holidays and not vorschau.has_holidays %}<div class="meldung">Es ist kein Ferienkalender hinterlegt; die App kann keine Schulferien auslassen. Den Kalender hinterlegt die Verwaltung unter Einstellungen.</div>{% endif %}
     {% if vorschau.changed %}<button class="breit" name="aktion" value="speichern">{{ vorschau.changed|length }} Nächte speichern</button>

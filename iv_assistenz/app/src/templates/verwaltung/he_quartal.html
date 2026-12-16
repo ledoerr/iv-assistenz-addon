@@ -3,7 +3,7 @@
 {% block seite %}
 <p><a href="{% url 'verwaltung:he' insured_person.id %}">‹ Quartale</a></p>
 <div class="navi">
-  <a class="knopf hell" href="{% url 'verwaltung:he_quartal' insured_person.id vor.0 vor.1 %}">‹</a>
+  {% if vor %}<a class="knopf hell" href="{% url 'verwaltung:he_quartal' insured_person.id vor.0 vor.1 %}">‹</a>{% else %}<span class="knopf hell" aria-hidden="true" style="visibility:hidden">‹</span>{% endif %}
   <h1 style="margin:0">HE Q{{ quarter }} {{ year|stringformat:"d" }}
     {% if status.submitted %}<span class="status freigegeben">eingereicht {{ status.submitted_on|date:"d.m.Y" }} · V{{ status.version }}</span>{% elif status.reopened %}<span class="status eingereicht">Korrektur offen</span>{% endif %}</h1>
   <a class="knopf hell" href="{% url 'verwaltung:he_quartal' insured_person.id nach.0 nach.1 %}">›</a>
@@ -11,7 +11,8 @@
 
 <h2>Aufenthalte</h2>
 <p class="klein">Nächte ohne Eintrag gelten als «zu Hause». Eine Nacht kann nur an einem Ort sein.</p>
-{% if gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt, auch für die Verwaltung. Für eine Änderung unten unter «Einreichen und Versionen» eine Korrektur öffnen.</div>{% endif %}
+{% if vor_erfassung %}<div class="meldung">{{ vor_erfassung }} Das Quartal ist gesperrt; «HE-Erfassung ab» steht in den Einstellungen des Mandanten.</div>
+{% elif gesperrt %}<div class="meldung">Das Quartal ist eingereicht und gesperrt, auch für die Verwaltung. Für eine Änderung unten unter «Einreichen und Versionen» eine Korrektur öffnen.</div>{% endif %}
 <div class="aktionen">{% for m, name in monate %}<a class="knopf hell" href="{% url 'he:monat' insured_person.id year m %}?next={{ request.path|urlencode }}">{{ name }} pro Nacht</a>{% endfor %}
   <a class="knopf hell" href="{% url 'he:muster' insured_person.id %}?next={{ request.path|urlencode }}">Ort nach Muster</a></div>
 {% for a in stays %}
@@ -79,7 +80,9 @@
 
 <h2 id="versionen">Einreichen und Versionen</h2>
 <div class="karte">
-{% if status.submitted %}
+{% if vor_erfassung %}
+<p style="margin:0">{{ vor_erfassung }} Es wird nicht in der App eingereicht.</p>
+{% elif status.submitted %}
 <p style="margin-top:0">Version {{ status.version }} ist eingereicht ({{ status.submitted_on|date:"d.m.Y" }}). Zeilen, Nächte und Kontrollblatt sind archiviert; die Aufenthalte des Quartals sind gesperrt.</p>
 <details {% if reopen_form.is_bound %}open{% endif %}>
 <summary><strong>Korrektur öffnen</strong></summary>

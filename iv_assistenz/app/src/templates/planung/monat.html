@@ -39,7 +39,7 @@
       </span>
       {% if ort or ansicht.editable and not n.locked %}<div class="extras">{% endif %}
       {% if ort %}<details class="bemerkung ortwahl-nacht"{% if ort.errors %} open{% endif %}>
-        <summary>{% if n.location_locked %}🔒 Ort (HE-Quartal eingereicht){% else %}📍 Ort{% endif %}</summary>
+        <summary>{% if n.location_locked %}🔒 Ort (HE-Quartal eingereicht oder vor «HE-Erfassung ab»){% else %}📍 Ort{% endif %}</summary>
         {% if not n.location_locked %}<span class="wahl" role="radiogroup" aria-label="Ort {{ n.day|date:'d.m.' }}">{% for r in ort %}<label class="wahlchip">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}</span>{% endif %}</details>{% endif %}
       {% if ansicht.editable and not n.locked %}<details class="bemerkung"{% if n.remark or bemerkung.errors %} open{% endif %}>
         <summary>✎ Bemerkung</summary>{{ bemerkung.errors }}{{ bemerkung }}</details>{% endif %}

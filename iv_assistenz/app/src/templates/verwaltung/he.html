@@ -31,6 +31,7 @@
 <table>
 <tr><td>HE ab</td><td>{{ insured_person.helplessness_allowance_from|date:"d.m.Y"|default:"–" }}</td></tr>
 <tr><td>HE bis</td><td>{{ insured_person.helplessness_allowance_until|date:"d.m.Y"|default:"unbefristet" }}</td></tr>
+<tr><td>HE-Erfassung ab</td><td>{% if insured_person.helplessness_allowance_recording_from %}{% with d=insured_person.helplessness_allowance_recording_from %}Q{% if d.month <= 3 %}1{% elif d.month <= 6 %}2{% elif d.month <= 9 %}3{% else %}4{% endif %} {{ d.year|stringformat:"d" }}{% endwith %}{% else %}keine Einschränkung{% endif %}</td></tr>
 <tr><td>Verfügungsnummer</td><td>{{ insured_person.decision_number|default:"–" }}</td></tr>
 </table>
 <p style="margin-bottom:0"><a class="knopf hell" href="{% url 'verwaltung:bearbeiten' insured_person.id 'insured_person' %}?next={{ request.path|urlencode }}">Bearbeiten</a></p>

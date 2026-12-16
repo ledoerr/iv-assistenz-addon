@@ -237,6 +237,11 @@ class PlanningManager:
             raise RuleViolation(str(e))
         return {n.day: by_id[n.location.key] for n in nights}
 
+    def _ha_recording_from(self) -> tuple[int, int] | None:
+        """HE-14: erstes Quartal, dessen Orte in der App erfasst werden (Jahr, Quartal); davor gesperrt."""
+        first = self._master.get_tenant(self.context.tenant_id).helplessness_allowance_recording_from
+        return get_current_quarter(first) if first else None
+
     @staticmethod
     def _name(assistants: dict[int, NightShiftAssistant], employment_id: int) -> str:
         return assistants[employment_id].full_name if employment_id in assistants else "diese Person"
@@ -322,7 +327,8 @@ class PlanningManager:
                 can_confirm_away=self.can_plan and n.can_confirm_away and not self._confirm_blocked(n, approved),
                 remark=self._remarks.get(n.day, ""),
                 planned_abbreviation=names[n.planned][0] if n.planned is not None else "",
-                location_locked=get_current_quarter(n.day) in submitted,
+                location_locked=rules.is_quarter_locked([get_current_quarter(n.day)], submitted,
+                                                        self._ha_recording_from()),
                 dismissed=n.day in self._dismissed and bool(n.deviations), holiday=holidays.get(n.day, "")))
         previous, following = get_adjacent_months(year, month)
         by_location, by_assistant = self._breakdown(totals, locations, names)
@@ -626,6 +632,9 @@ class PlanningManager:
         if not changed:
             return set()
         submitted = self._ha.list_submitted_quarters()
+        recording_from = self._ha_recording_from()
+        if any(rules.is_before_ha_recording(get_current_quarter(day), recording_from) for day in changed):
+            raise RuleViolation(rules.describe_ha_recording_start(recording_from))  # HE-14
         locked = sorted({get_current_quarter(day) for day in changed} & submitted)
         if locked:
             year, quarter = locked[0]

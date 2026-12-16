@@ -47,6 +47,8 @@ class Tenant:
     helplessness_allowance_until: date | None
     active: bool
     abbreviation: str = ""  # PLA-08
+    #: HE-14: erster Tag des ersten Quartals, das in der App erfasst wird (None = keine Einschränkung)
+    helplessness_allowance_recording_from: date | None = None
 
     @property
     def full_name(self) -> str:
@@ -196,7 +198,7 @@ class MonthRates:
 
 def _tenant(m: db_master.InsuredPerson) -> Tenant:
     return Tenant(m.pk, m.first_name, m.name, m.legal_representative, m.iban, m.decision_number, m.helplessness_allowance_from,
-                  m.helplessness_allowance_until, m.active, m.abbreviation)
+                  m.helplessness_allowance_until, m.active, m.abbreviation, m.helplessness_allowance_recording_from)
 
 
 def _employment(a: db_master.Employment) -> Employment:

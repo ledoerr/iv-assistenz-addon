@@ -288,7 +288,8 @@ class TenantManager:
     def _state(self, today: date, ha_only: bool = False) -> pending_tasks.TenantState:
         tenant = self._master.get_tenant(self.context.tenant_id)
         ha = {"helplessness_allowance_from": tenant.helplessness_allowance_from,
-              "helplessness_allowance_until": tenant.helplessness_allowance_until}
+              "helplessness_allowance_until": tenant.helplessness_allowance_until,
+              "helplessness_allowance_recording_from": tenant.helplessness_allowance_recording_from}
         if ha_only:
             return pending_tasks.TenantState(**ha)
         status = self._master.load_tenant_status(today)

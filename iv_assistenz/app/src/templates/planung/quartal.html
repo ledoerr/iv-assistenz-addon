@@ -46,7 +46,7 @@ Orte eckig, Nachtwachen rund; unten oranger Balken = Schulferien, 🔒 = gesperr
         data-tag="{{ n.day|date:'Y-m-d' }}" data-wt="{{ n.day.weekday }}"{% if n.holiday %} data-ferien="1" title="{{ n.holiday }}"{% endif %}
         {% if not ansicht.editable %}disabled{% endif %}>
         <span class="kopf"><strong>{{ n.day.day }}</strong><span class="ortkz"></span></span>
-        <span class="unten">{% if n.location_locked or n.locked %}<span class="schloss" title="{% if n.location_locked %}HE-Quartal eingereicht{% else %}Monat eingereicht{% endif %}">🔒</span>{% endif %}<span class="pille"></span></span>
+        <span class="unten">{% if n.location_locked or n.locked %}<span class="schloss" title="{% if n.location_locked %}Ort gesperrt: HE-Quartal eingereicht oder vor «HE-Erfassung ab»{% else %}Monat eingereicht{% endif %}">🔒</span>{% endif %}<span class="pille"></span></span>
       </button>{{ ort }}{{ nacht }}
     </div>{% endfor %}
   </div>

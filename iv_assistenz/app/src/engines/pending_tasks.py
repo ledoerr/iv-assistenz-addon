@@ -42,6 +42,8 @@ class TenantState:
 
     helplessness_allowance_from: date | None = None
     helplessness_allowance_until: date | None = None
+    #: HE-14: erster Tag des ersten Quartals in der App; frühere Quartale melden keine Pendenz
+    helplessness_allowance_recording_from: date | None = None
     #: eingereichte Monate, älteste zuerst
     submitted_months: tuple[SubmittedMonth, ...] = ()
     #: HE-Quartale mit gespeichertem Status, Schlüssel (Jahr, Quartal)
@@ -77,7 +79,9 @@ def list_expired_quarters(state: TenantState, today: date) -> list[tuple[int, in
     result = []
     for _ in range(HA_QUARTERS_BACK):
         start, end = get_quarter_bounds(year, quarter)
-        if end <= state.helplessness_allowance_from:
+        if end <= state.helplessness_allowance_from or (
+                state.helplessness_allowance_recording_from is not None
+                and end <= state.helplessness_allowance_recording_from):
             break
         if state.helplessness_allowance_until is None or start < state.helplessness_allowance_until:
             result.append((year, quarter))

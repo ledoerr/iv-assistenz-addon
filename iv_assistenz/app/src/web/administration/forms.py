@@ -10,6 +10,7 @@ TenantManager über `MasterDataAccess.RECORD_KINDS`. Die Feldnamen sind die der 
 """
 
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 from django import forms
@@ -95,6 +96,18 @@ def _last_quarter():
 
 # --- Datenarten (MAN-16) ------------------------------------------------------------------------------
 
+#: HE-14: frühestes wählbares Quartal für «HE-Erfassung ab» (bisherige Excel-Abrechnung ab 2014, HE-09)
+FIRST_HA_RECORDING_YEAR = 2014
+
+
+def _ha_recording_choices():
+    """HE-14: Quartale von 2014 bis Ende nächstes Jahr, neueste zuerst; gespeichert wird der erste Tag."""
+    last = clock.today().year + 1
+    return [("", "keine Einschränkung")] + [
+        (date(year, 3 * quarter - 2, 1).isoformat(), f"Q{quarter} {year}")
+        for year in range(last, FIRST_HA_RECORDING_YEAR - 1, -1) for quarter in (4, 3, 2, 1)]
+
+
 class TenantForm(forms.Form):
     first_name = _text("Vorname", 100)
     name = _text("Name", 100)
@@ -104,6 +117,11 @@ class TenantForm(forms.Form):
     helplessness_allowance_from = _date("HE ab", required=False, help_text="Erste Nacht mit Anspruch; davor wird nichts abgerechnet.")
     helplessness_allowance_until = _date("HE bis", required=False,
                    help_text="Morgen nach der letzten Nacht mit Anspruch (leer = unbefristet).")
+    helplessness_allowance_recording_from = forms.TypedChoiceField(
+        label="HE-Erfassung ab", choices=_ha_recording_choices, coerce=date.fromisoformat, empty_value=None,
+        required=False,
+        help_text="Erstes Quartal, das in der App erfasst und eingereicht wird (HE-14). Frühere Quartale sind "
+                  "gesperrt und werden nicht angeboten; «HE ab» bleibt für die Berechnung massgebend.")
     abbreviation = _text("Kürzel", 2, required=False,
                          help_text="Zwei Buchstaben für Planung und Übersicht, eindeutig unter den Mandanten einer Verwaltung; leer = Vorschlag der App.")
     recording_from = _date("Erfassung ab", required=False,
@@ -253,7 +271,8 @@ KINDS = {
         groups=[("", ["first_name", "name", "abbreviation", "active"]),
                 ("Erfassung der Einsätze (ERF-17)", ["recording_from"]),
                 ("Hilflosenentschädigung (HE-01)", ["legal_representative", "iban", "decision_number",
-                                                    "helplessness_allowance_from", "helplessness_allowance_until"])]),
+                                                    "helplessness_allowance_from", "helplessness_allowance_until",
+                                                    "helplessness_allowance_recording_from"])]),
     "employer": Kind(
         "Arbeitgeber", EmployerForm, level="insured_person", back_to="einstellungen",
         groups=[("", ["first_name", "name", "street", "postcode_city", "place_of_issue"]),

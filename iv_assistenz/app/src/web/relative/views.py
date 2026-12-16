@@ -77,7 +77,7 @@ def quarter(request, insured_person_id, year, quarter):
     first_month = 3 * quarter - 2
     return render(request, "he/quartal.html", {
         "beneficiary": view.tenant, "year": year, "quarter": quarter, "ansicht": view, "fehler": view.error,
-        "stays": view.stays, "form": form, "gesperrt": view.locked,
+        "stays": view.stays, "form": form, "gesperrt": view.locked, "vor_erfassung": view.before_recording,
         "vor": view.previous, "nach": view.next, "administration": view.administration,
         "monate": [(m, MONTH_NAMES[m - 1]) for m in range(first_month, first_month + 3)],
     })
@@ -135,7 +135,7 @@ def edit_stay(request, pk):
     manager, stay = _stay(request, pk)
     tenant_id = manager.context.tenant_id
     if manager.is_stay_locked(stay):
-        messages.error(request, manager.locked_message)
+        messages.error(request, manager.describe_lock(stay.start, stay.end))
         return _back(request, tenant_id, *_quarter_of(stay.start))
     form = StayForm(request.POST or None, locations=manager.list_locations(stay.location_id), stay=stay)
     if request.method == "POST" and form.is_valid():

@@ -1,6 +1,6 @@
 [project]
 name = "iv-assistenz"
-version = "0.29.1"
+version = "0.30.0"
 description = "Erfassung und Monatsabrechnung von IV-Assistenzbeitrag-Einsätzen"
 requires-python = ">=3.12"
 dependencies = [
