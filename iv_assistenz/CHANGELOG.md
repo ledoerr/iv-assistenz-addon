@@ -2,6 +2,10 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.33 (16.12.2026)
+
+- SEC-03 gehärtet (App-Version 0.33.0, Wunsch 16.12.2026): Port 8000 des Add-ons standardmässig zu, Gunicorn nur auf 127.0.0.1 (ausser `home_network_hosts` oder ohne Tailscale), HSTS über HTTPS. Wer die App bisher per `http://<IP>:8000` öffnete, trägt den Port und die Adresse wieder ein
+
 ## 0.32 (16.12.2026)
 
 - SEC-10 neu und umgesetzt (App-Version 0.32.0, Wunsch 16.12.2026): Login-Link meldet nur im anfordernden Browser sofort an, sonst erst mit dem Knopf «Anmelden» (Schutz vor Link-Prüfern der E-Mail-Dienste). ERF-18 (Morgenstunden ohne automatische Bemerkung) DOS-10 (alle Dokumente als ZIP) und SEC-11 (Platzhalter-Adressen `.invalid` erhalten keine E-Mails) neu, offen; NFA-08 neu und umgesetzt: PDFs öffnen in einem neuen Tab; NFA-01, NFA-06: Add-on zeigt den Git-Commit (beim Bauen als IV_GIT_COMMIT gesetzt, vorher «unbekannt») und bringt ein CHANGELOG.md aus diesem Änderungsprotokoll mit

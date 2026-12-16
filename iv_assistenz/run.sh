@@ -46,5 +46,7 @@ fi
 
 /addon/tasks.sh &
 
-exec gunicorn projekt.wsgi:application --chdir /app/src --bind 0.0.0.0:8000 \
+echo "[iv-assistenz] Gunicorn auf $IV_BIND:8000 (127.0.0.1 = nur über Tailscale)"
+# --forwarded-allow-ips: X-Forwarded-Proto (HTTPS des Funnels) gilt nur von Tailscale im selben Container
+exec gunicorn projekt.wsgi:application --chdir /app/src --bind "$IV_BIND:8000" \
   --workers 2 --threads 4 --timeout 120 --access-logfile - --forwarded-allow-ips 127.0.0.1

@@ -107,6 +107,9 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 30  # 30 Tage angemeldet bleiben (Handy)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG and os.environ.get("IV_HTTPS", "1") == "1"
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+# SEC-03: Browser rufen die App nur noch per HTTPS auf (nur auf HTTPS-Antworten gesendet; Gunicorn übernimmt
+# X-Forwarded-Proto des Tailscale-Funnels, --forwarded-allow-ips 127.0.0.1). Ohne Subdomains und Preload.
+SECURE_HSTS_SECONDS = 365 * 24 * 60 * 60 if SESSION_COOKIE_SECURE else 0
 
 # E-Mail für Login-Links (SEC-01). Ohne SMTP-Konfiguration werden Links in die Konsole geschrieben.
 if os.environ.get("IV_EMAIL_HOST"):

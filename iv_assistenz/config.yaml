@@ -1,7 +1,7 @@
 # NFA-01: Home-Assistant-Add-on, von Home Assistant auf dem Raspberry Pi gebaut (Repository iv-assistenz-addon, ohne Image).
 # Version = pyproject.toml, tools/addon_bauen.sh setzt sie beim Zusammenstellen ein.
 name: IV-Assistenz
-version: "0.32.0"
+version: "0.33.0"
 slug: iv_assistenz
 description: Einsätze, Lohn- und IV-Abrechnung der Assistenz, Hilflosenentschädigung
 url: https://github.com/ledoerr/iv-assistenz
@@ -12,9 +12,9 @@ startup: application
 boot: auto
 init: false  # tini im Image beendet Gunicorn, Tailscale und die Sicherung sauber
 ports:
-  8000/tcp: 8000
+  8000/tcp: null  # SEC-03: standardmässig zu; Heimnetz nur mit Port und home_network_hosts (unverschlüsselt)
 ports_description:
-  8000/tcp: Zugriff im Heimnetz (leer lassen, wenn nur über Tailscale)
+  8000/tcp: Zugriff im Heimnetz per HTTP (nur zusammen mit «Adressen im Heimnetz»; sonst leer lassen)
 map:
   - share:rw  # Umzug: Sicherung aus /share/iv_assistenz/wiederherstellen/ übernehmen (run.sh)
 backup_exclude:

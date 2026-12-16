@@ -22,11 +22,10 @@ def build_environment(options: dict) -> dict[str, str]:
     if parts:
         hosts.append(parts.hostname)
         origins.append(f"{parts.scheme}://{parts.netloc}")
-    for host in options.get("home_network_hosts") or []:
-        host = host.strip()
-        if host:
-            hosts.append(host)
-            origins.append(f"http://{host}:{PORT}")
+    home_hosts = [h.strip() for h in options.get("home_network_hosts") or [] if h.strip()]
+    for host in home_hosts:
+        hosts.append(host)
+        origins.append(f"http://{host}:{PORT}")
     env = {
         "IV_DATA_DIR": "/data",
         "IV_BASIS_URL": base_url or f"http://localhost:{PORT}",
@@ -39,6 +38,9 @@ def build_environment(options: dict) -> dict[str, str]:
         "TS_AUTHKEY": options.get("tailscale_authkey") or "",
         "TS_HOSTNAME": options.get("tailscale_hostname") or "iv-assistenz",
         "TS_MODE": options.get("tailscale_mode") or "funnel",
+        # SEC-03: Gunicorn nur intern (Tailscale im selben Container), ausser die App soll im Heimnetz oder ohne
+        # Tailscale erreichbar sein; sonst kämen andere Add-ons und das Heimnetz per HTTP an TLS vorbei
+        "IV_BIND": "0.0.0.0" if home_hosts or (options.get("tailscale_mode") or "funnel") == "off" else "127.0.0.1",
         "BACKUP_TIME": options.get("backup_time") or "02:30",
         "BACKUP_KEEP_DAYS": str(options.get("backup_keep_days") or 14),
         "PROTON_USERNAME": options.get("proton_username") or "",

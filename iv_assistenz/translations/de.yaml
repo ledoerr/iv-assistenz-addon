@@ -8,7 +8,8 @@ configuration:
     name: Adressen im Heimnetz
     description: >-
       IP-Adressen oder Namen, unter denen die App im Heimnetz auf Port 8000 erreichbar sein soll,
-      z. B. 192.168.0.34. Anmelden geht dort nur, wenn die Adresse der App mit http:// beginnt.
+      z. B. 192.168.0.34. Zusätzlich unter Netzwerk den Port 8000 eintragen. Unverschlüsselt (HTTP); anmelden
+      geht dort nur, wenn die Adresse der App mit http:// beginnt. Leer = nur über Tailscale erreichbar.
   admin_username:
     name: Benutzername Systemadministrator
     description: Wird beim ersten Start angelegt; das Startpasswort steht einmal im Protokoll.
