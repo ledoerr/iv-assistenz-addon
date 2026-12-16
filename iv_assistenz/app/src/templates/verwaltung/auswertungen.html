@@ -76,7 +76,7 @@
 <p class="klein">Zum Übertragen ins Formular 11, ganze Franken. Ziffer 11 = Ziffer 8 − 9 − 10.1. Ziffern 2–7, 12–14
 bleiben leer; Zeitraum = freigegebene Monate mit Lohn (prüfen, falls die Anstellung früher begann).
 Brutto ungerundet: {{ f.certificate.gross|chf }}.</p>
-<p><a class="knopf hell" href="{% url 'verwaltung:lohnausweis_pdf' insured_person.id ansicht.year e.employment_id %}">Lohnausweis-Werte als PDF</a></p>
+<p><a class="knopf hell" href="{% url 'verwaltung:lohnausweis_pdf' insured_person.id ansicht.year e.employment_id %}" target="_blank" rel="noopener">Lohnausweis-Werte als PDF</a></p>
 </div>
 <div>
 <h3>Statistik</h3>

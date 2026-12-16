@@ -5,7 +5,7 @@
 <p class="klein">Lohnabrechnung und Rapport der freigegebenen Monate als PDF (jeweils die neueste Version).</p>
 {% regroup dokumente by year as jahre %}
 {% for j in jahre %}<h2>{{ j.grouper }}</h2>
-{% for d in j.list %}<div class="einsatz"><a href="{% url 'erfassung:dokument' d.version_id %}"><strong>{{ d.month_label }}</strong>{% if d.version > 1 %} <span class="klein">(Version {{ d.version }})</span>{% endif %}<br><span class="klein">{{ d.tenant_name }} · freigegeben {{ d.created_at|date:"d.m.Y" }}</span></a><span>PDF ›</span></div>{% endfor %}
+{% for d in j.list %}<div class="einsatz"><a href="{% url 'erfassung:dokument' d.version_id %}" target="_blank" rel="noopener"><strong>{{ d.month_label }}</strong>{% if d.version > 1 %} <span class="klein">(Version {{ d.version }})</span>{% endif %}<br><span class="klein">{{ d.tenant_name }} · freigegeben {{ d.created_at|date:"d.m.Y" }}</span></a><span>PDF ›</span></div>{% endfor %}
 {% empty %}<div class="karte">Noch keine freigegebenen Abrechnungen.</div>{% endfor %}
 <p><a href="{% url 'erfassung:aktuell' %}">Zurück zur Erfassung</a></p>
 {% endblock %}

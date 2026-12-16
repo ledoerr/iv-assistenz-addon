@@ -10,7 +10,7 @@
 </div>
 <p class="klein">{{ beneficiary.full_name }} · Nächte Juli bis Juni. Gezählt werden nur erfasste Nachtwachen;
 bei NW und Ang. steht dahinter grau der geplante Wert (erfasst/geplant). Monat antippen = Monatsansicht{% if ansicht.editable %} und Planung{% endif %}.
-<a href="{% url 'he:planung_jahr_pdf' beneficiary.id ansicht.start_year %}">PDF zum Ausdrucken</a></p>
+<a href="{% url 'he:planung_jahr_pdf' beneficiary.id ansicht.start_year %}" target="_blank" rel="noopener">PDF zum Ausdrucken</a></p>
 <p class="klein">Quartal im Kalender{% if ansicht.editable %} planen{% endif %}:
   <a href="{% url 'he:planung_quartal' beneficiary.id ansicht.start_year 3 %}">Q3 {{ ansicht.start_year|stringformat:"d" }}</a> ·
   <a href="{% url 'he:planung_quartal' beneficiary.id ansicht.start_year 4 %}">Q4 {{ ansicht.start_year|stringformat:"d" }}</a> ·

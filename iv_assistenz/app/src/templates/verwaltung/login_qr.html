@@ -8,7 +8,7 @@
   <p class="klein">Der Code öffnet eine Seite, die nach einem Tipp einen Login-Link an die E-Mail-Adresse der Person
     schickt. Er gilt, bis ein neuer erzeugt wird; allein meldet er niemanden an.</p>
   <p class="klein" style="word-break:break-all">{{ qr.url }}</p>
-  <p class="aktionen"><a class="knopf" href="{% url 'verwaltung:login_qr_pdf' insured_person.id employment_id %}">Kärtchen (PDF)</a></p>
+  <p class="aktionen"><a class="knopf" href="{% url 'verwaltung:login_qr_pdf' insured_person.id employment_id %}" target="_blank" rel="noopener">Kärtchen (PDF)</a></p>
   <form method="post">{% csrf_token %}<button class="hell">Neuen Code erzeugen</button>
     <p class="klein">Zum Beispiel nach Verlust des Kärtchens. Der bisherige Code gilt dann nicht mehr.</p></form>
 </div>

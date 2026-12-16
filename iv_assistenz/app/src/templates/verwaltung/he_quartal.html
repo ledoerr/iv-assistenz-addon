@@ -74,7 +74,7 @@
 <tr>{% for spalte, text, nights in spalten %}<th class="zahl" title="{{ text }}">{{ spalte }}</th>{% endfor %}<th class="zahl">Total</th></tr>
 <tr>{% for spalte, text, nights in spalten %}<td class="zahl">{{ nights }}</td>{% endfor %}<td class="zahl">{{ q.nights }}</td></tr>
 </table>
-<p><a class="knopf" href="{% url 'verwaltung:he_kontrollblatt' insured_person.id year quarter %}">Kontrollblatt (PDF)</a></p>
+<p><a class="knopf" href="{% url 'verwaltung:he_kontrollblatt' insured_person.id year quarter %}" target="_blank" rel="noopener">Kontrollblatt (PDF)</a></p>
 {% if q.supporting_documents %}<h2>Belege hochladen</h2><ul>{% for b in q.supporting_documents %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
 {% endif %}
 
@@ -116,7 +116,7 @@
 {% if v.reopened_at %}<tr><td>Korrektur geöffnet</td><td>{{ v.reopened_at|date:"d.m.Y H:i" }}<br><span class="klein">{{ v.reopen_reason }}</span></td></tr>{% endif %}
 {% if v.remark %}<tr><td>Bemerkung</td><td>{{ v.remark }}</td></tr>{% endif %}
 </table>
-{% if v.has_document %}<p><a class="knopf hell" href="{% url 'verwaltung:he_version_pdf' insured_person.id v.id %}">Kontrollblatt Version {{ v.version }} (PDF)</a></p>
+{% if v.has_document %}<p><a class="knopf hell" href="{% url 'verwaltung:he_version_pdf' insured_person.id v.id %}" target="_blank" rel="noopener">Kontrollblatt Version {{ v.version }} (PDF)</a></p>
 {% else %}<p class="klein">Vor der Versionierung eingereicht; kein Kontrollblatt archiviert.</p>{% endif %}
 <details {% if receipt_form.is_bound %}open{% endif %}>
 <summary>Betrag erhalten eintragen</summary>

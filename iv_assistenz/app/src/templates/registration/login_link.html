@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+<h1>Anmelden</h1>
+<div class="karte">
+  <p>Tippen Sie auf «Anmelden», um sich mit diesem Login-Link anzumelden.</p>
+  <form method="post">{% csrf_token %}<button class="breit">Anmelden</button></form>
+  <p class="klein">Öffnen Sie den Link im selben Browser, in dem Sie ihn angefordert haben, entfällt dieser
+    Schritt.</p>
+</div>
+{% endblock %}

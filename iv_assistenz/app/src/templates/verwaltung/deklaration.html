@@ -15,7 +15,7 @@ Differenz = Akonto − effektiv, positiv = zu viel Akonto bezahlt.</p>
 Diese Monate fehlen in den Lohnsummen.</div>{% endif %}
 {% if ansicht.recipients %}
 {% include "verwaltung/_deklaration_tabellen.html" %}
-<p class="aktionen"><a class="knopf" href="{% url 'verwaltung:deklaration_pdf' insured_person.id ansicht.year %}">PDF</a></p>
+<p class="aktionen"><a class="knopf" href="{% url 'verwaltung:deklaration_pdf' insured_person.id ansicht.year %}" target="_blank" rel="noopener">PDF</a></p>
 {% else %}<p>Im Jahr {{ ansicht.year|stringformat:"d" }} ist noch kein Monat freigegeben.</p>{% endif %}
 <style>
   .breit { overflow-x:auto; }

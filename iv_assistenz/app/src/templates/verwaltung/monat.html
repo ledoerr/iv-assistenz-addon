@@ -20,7 +20,7 @@
 </table>
 </div>
 <h2>Dokumente {% if m.status != "approved" %}<span class="klein">(Entwurf)</span>{% endif %}</h2>
-<p>{% for key, v in varianten.items %}<a class="knopf hell" href="{% url 'verwaltung:pdf' insured_person.id employment.id m.year m.month key %}" target="_blank">{{ v.0 }}</a> {% endfor %}</p>
+<p>{% for key, v in varianten.items %}<a class="knopf hell" href="{% url 'verwaltung:pdf' insured_person.id employment.id m.year m.month key %}" target="_blank" rel="noopener">{{ v.0 }}</a> {% endfor %}</p>
 <p class="klein">Dossier = Rapport + Lohnabrechnung + Abrechnung IV · Assistenzperson = Rapport + Lohnabrechnung · IV = Lohnabrechnung</p>
 {% endif %}
 
@@ -61,7 +61,7 @@
 {% endif %}
 
 {% if archiv %}<h2>Archiv</h2><table>{% for a in archiv %}<tr><td>Version {{ a.version }}</td><td>{{ a.created_at|date:"d.m.Y H:i" }}</td>
-<td>{% for key, v in varianten.items %}<a href="{% url 'verwaltung:archiv' insured_person.id a.id key %}">{{ v.0 }}</a> {% endfor %}</td></tr>{% endfor %}</table>{% endif %}
+<td>{% for key, v in varianten.items %}<a href="{% url 'verwaltung:archiv' insured_person.id a.id key %}" target="_blank" rel="noopener">{{ v.0 }}</a> {% endfor %}</td></tr>{% endfor %}</table>{% endif %}
 
 <h2>Einsätze</h2>
 <table><tr><th>Datum</th><th class="zahl">Stunden</th><th>Nacht</th><th>Bemerkung</th><th></th></tr>

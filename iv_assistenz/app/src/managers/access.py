@@ -2,12 +2,16 @@
 zweitem Faktor (SEC-01, MAN-15) sowie die Konten im Systembereich.
 
 Der Login-Link ist 15 Minuten gültig und nach einer Anmeldung verbraucht (er enthält den Stand der letzten
-Anmeldung). Ob eine Adresse bekannt ist, verrät die Anfrage nicht (gleiche Antwort für alle Adressen).
+Anmeldung). Im Browser, der ihn angefordert hat (Cookie mit Zufallswert, im Link als Hashwert), meldet er
+sofort an; sonst erst nach dem Knopf «Anmelden», damit Link-Prüfer von E-Mail-Diensten ihn nicht verbrauchen
+(SEC-10). Ob eine Adresse bekannt ist, verrät die Anfrage nicht (gleiche Antwort für alle Adressen).
 Der Systemadministrator meldet sich nur mit Passwort und Einmal-Code (TOTP) an, nie mit dem Link. Den zweiten
 Faktor richtet er innerhalb von 24 Stunden nach dem Anlegen bzw. Zurücksetzen ein; Einrichten und Zurücksetzen
 meldet eine E-Mail an die Adresse des Kontos. Die Verben für den Betrieb stehen im `OperationsManager`.
 """
 
+import hashlib
+import hmac
 import secrets
 from dataclasses import dataclass
 
@@ -136,12 +140,13 @@ class AccessManager:
             return START_RELATIVE
         return START_ASSISTANT
 
-    def send_login_link(self, email: str) -> None:
+    def send_login_link(self, email: str, browser_key: str | None = None) -> None:
         """Schickt den Link, falls ein aktives Login mit dieser Adresse besteht; sonst geschieht nichts.
-        Der Systemadministrator erhält keinen Link (SEC-01: Passwort und Code)."""
+        Der Systemadministrator erhält keinen Link (SEC-01: Passwort und Code). `browser_key`: Zufallswert des
+        anfordernden Browsers; dort meldet der Link ohne Knopf an (SEC-10)."""
         login = account.find_active_login(email)
         if login is not None and not login.system_administrator:
-            _send(login)
+            _send(login, browser_key)
 
     def send_login_link_to_relative(self, assignment_id: int) -> str:
         """MAN-13: Die Verwaltung schickt einer angehörigen Person den Link; liefert die Adresse."""
@@ -176,7 +181,7 @@ class AccessManager:
         return LoginQrRequest(found.first_name, rules.mask_email(found.login.email) if found.login else None)
 
     @staticmethod
-    def send_login_link_by_qr(key: str) -> str:
+    def send_login_link_by_qr(key: str, browser_key: str | None = None) -> str:
         """Schickt den Login-Link an die Adresse der Person hinter dem Code; liefert die angedeutete Adresse.
         Inaktive Person oder unbekannter Code → `NotFound`; innerhalb von 2 Minuten erneut → `RuleViolation`."""
         found = account.find_login_qr(key)
@@ -186,7 +191,7 @@ class AccessManager:
         if not rules.can_send_login_qr_link(found.sent_at, now):
             raise RuleViolation(QR_RESEND)
         account.mark_login_qr_used(found.assistant_id, now)
-        _send(found.login)
+        _send(found.login, browser_key)
         return rules.mask_email(found.login.email)
 
     def show_qr_display_settings(self) -> str | None:
@@ -209,14 +214,15 @@ class AccessManager:
         return None if entries is None else [_login_qr(name, k) for name, k in entries]
 
     @staticmethod
+    def check_login_link(token: str, browser_key: str | None) -> bool:
+        """SEC-10: True = der Link wird im Browser geöffnet, der ihn angefordert hat, und meldet sofort an;
+        False = erst nach dem Knopf «Anmelden». Ungültig, abgelaufen oder verbraucht → `RuleViolation`."""
+        expected = _check_link(token)[0].get("b")
+        return bool(expected and browser_key) and hmac.compare_digest(expected, _browser_hash(browser_key))
+
+    @staticmethod
     def log_in_with_link(token: str) -> Context:
-        data = tokens.unsign(token, SALT, settings.LOGIN_LINK_GUELTIG_SEKUNDEN)
-        login = account.get_active_login(data.get("u")) if data else None
-        if login is None or data.get("s") != _state(login):  # nach einer Anmeldung ist der Link verbraucht
-            raise RuleViolation(INVALID_LINK)
-        if login.system_administrator:  # SEC-01: nur mit Passwort und zweitem Faktor
-            raise RuleViolation(INVALID_LINK)
-        return Context(user_id=login.user_id)
+        return Context(user_id=_check_link(token)[1].user_id)
 
     def show_own_account(self) -> OwnAccount:
         """SEC-08: Name und E-Mail des angemeldeten Logins."""
@@ -404,8 +410,26 @@ def _pending_login(pending: PendingLogin) -> account.Login:
     return login
 
 
-def _send(login: account.Login) -> None:
-    token = tokens.sign({"u": login.user_id, "s": _state(login)}, SALT)
+def _check_link(token: str) -> tuple[dict, account.Login]:
+    data = tokens.unsign(token, SALT, settings.LOGIN_LINK_GUELTIG_SEKUNDEN)
+    login = account.get_active_login(data.get("u")) if data else None
+    if login is None or data.get("s") != _state(login):  # nach einer Anmeldung ist der Link verbraucht
+        raise RuleViolation(INVALID_LINK)
+    if login.system_administrator:  # SEC-01: nur mit Passwort und zweitem Faktor
+        raise RuleViolation(INVALID_LINK)
+    return data, login
+
+
+def _browser_hash(browser_key: str) -> str:
+    """Im Link steht nur der Hashwert; der Zufallswert selbst bleibt im Cookie des Browsers."""
+    return hashlib.sha256(browser_key.encode()).hexdigest()[:32]
+
+
+def _send(login: account.Login, browser_key: str | None = None) -> None:
+    payload = {"u": login.user_id, "s": _state(login)}
+    if browser_key:
+        payload["b"] = _browser_hash(browser_key)
+    token = tokens.sign(payload, SALT)
     link = _absolute(reverse("konto:link", args=[token]))
     notification.send_message(
         login.email, "Ihr Login-Link für die Assistenz-Zeiterfassung",

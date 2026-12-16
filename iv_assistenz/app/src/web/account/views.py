@@ -1,5 +1,8 @@
 """Startseite und Anmeldung (SEC-01): Login-Link für alle Personen, Passwort und Code für den Systemadministrator."""
 
+import secrets
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
@@ -24,6 +27,9 @@ PENDING = "anmeldung_system"
 PENDING_SECONDS = 5 * 60
 #: Fehlversuche beim Code, danach wieder mit dem Passwort beginnen
 MAX_CODE_ATTEMPTS = 5
+
+#: SEC-10: Cookie mit dem Zufallswert des Browsers, der einen Login-Link angefordert hat
+LINK_COOKIE = "login_browser"
 
 START = {START_ADMINISTRATION: "verwaltung:start", START_RELATIVE: "he:aktuell", START_ASSISTANT: "erfassung:aktuell"}
 
@@ -76,8 +82,9 @@ def login_qr(request, key):
     if page is None:
         return render(request, "registration/login_qr.html", {"ungueltig": True}, status=404)
     if request.method == "POST" and page.masked_email:
+        browser_key = _browser_key(request)
         try:
-            email = AccessManager.send_login_link_by_qr(key)
+            email = AccessManager.send_login_link_by_qr(key, browser_key)
         except RuleViolation as e:
             messages.error(request, str(e))
         except NotFound:
@@ -85,7 +92,7 @@ def login_qr(request, key):
         else:
             messages.success(request, f"Login-Link an {email} verschickt. Bitte E-Mail öffnen und den Link "
                                       "antippen (15 Minuten gültig).")
-        return redirect("login_qr", key)
+        return _remember_browser(redirect("login_qr", key), browser_key)
     return render(request, "registration/login_qr.html", {"page": page})
 
 
@@ -115,21 +122,41 @@ def request_login_link(request):
     """Schickt einen einmal verwendbaren Login-Link (15 Minuten gültig)."""
     form = LoginLinkForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        AccessManager(Context.anonymous()).send_login_link(form.cleaned_data["email"])
+        browser_key = _browser_key(request)
+        AccessManager(Context.anonymous()).send_login_link(form.cleaned_data["email"], browser_key)
         # Immer dieselbe Antwort, damit nicht erkennbar ist, welche Adressen existieren.
         messages.info(request, "Falls die Adresse bekannt ist, wurde ein Login-Link verschickt.")
-        return redirect("login")
+        return _remember_browser(redirect("login"), browser_key)
     return render(request, "registration/login.html", {"form": form})
 
 
+def _browser_key(request) -> str:
+    """SEC-10: Zufallswert dieses Browsers (bisheriger aus dem Cookie, sonst neu)."""
+    key = request.COOKIES.get(LINK_COOKIE, "")
+    return key if 16 <= len(key) <= 64 else secrets.token_urlsafe(16)
+
+
+def _remember_browser(response, browser_key: str):
+    response.set_cookie(LINK_COOKIE, browser_key, max_age=settings.LOGIN_LINK_GUELTIG_SEKUNDEN, httponly=True,
+                        secure=settings.SESSION_COOKIE_SECURE, samesite="Lax")
+    return response
+
+
+@never_cache
 def log_in_with_link(request, token):
+    """SEC-01, SEC-10: Im anfordernden Browser meldet der Link sofort an. Sonst (anderes Gerät, Mail-App mit
+    eigenem Browser, Link der Verwaltung, Link-Prüfer eines E-Mail-Diensts) erst der Knopf «Anmelden» (POST)."""
     try:
+        if request.method != "POST" and not AccessManager.check_login_link(token, request.COOKIES.get(LINK_COOKIE)):
+            return render(request, "registration/login_link.html")
         context = AccessManager.log_in_with_link(token)
     except RuleViolation as e:
         messages.error(request, str(e))
         return redirect("login")
     _start_session(request, context)
-    return redirect("start")
+    response = redirect("start")
+    response.delete_cookie(LINK_COOKIE)
+    return response
 
 
 def _start_session(request, context: Context) -> None:
