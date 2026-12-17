@@ -7,15 +7,20 @@ hält der InvoiceAccess; der eingereichte Betrag wird aus den freigegebenen Abre
 
 import io
 import zipfile
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db import transaction
+
 from engines import dossier, reporting, salary_declaration
+from engines import helplessness_allowance as ha_engine
 from engines.reporting import AnnualDeclaration, InvoiceRow, InvoiceSummary, InvoiceTotals, YearFigures
 from resource_access.archive import ArchiveAccess
-from resource_access.invoice import InvoiceAccess, InvoiceRecord
+from resource_access.helplessness_allowance import HelplessnessAllowanceAccess
+from resource_access.invoice import InvoiceAccess, InvoiceRecord, UninvoicedNightsRecord
 from resource_access.master_data import AssistantDetails, Employer, MasterDataAccess
+from resource_access.planning import PlanningAccess
 from resource_access.shift import ShiftAccess
 from utilities import clock
 from utilities.errors import InvalidInput, NotFound, RuleViolation
@@ -53,6 +58,31 @@ class InvoiceFormView:
     summary: InvoiceSummary
     not_approved: list[str]
     label: str
+
+
+@dataclass(frozen=True)
+class UninvoicedNightsView:
+    """IVR-02: jede Nacht des Monats mit Grund bzw. Nachtwache und die Anzahl pro Grund fürs Formular."""
+
+    nights: list[reporting.UninvoicedNight]
+    counts: list[tuple[reporting.NightReason, int]]
+    other_reason: str
+    locked: bool
+    submitted: bool
+    #: HE-14: Monat vor «HE-Erfassung ab», Aufenthalte fehlen
+    without_stays: bool
+
+    @property
+    def total(self) -> int:
+        return sum(count for _, count in self.counts)
+
+    @property
+    def night_shifts(self) -> int:
+        return len(self.nights) - self.total
+
+    @property
+    def leading_blanks(self) -> range:
+        return range(self.nights[0].day.weekday())
 
 
 @dataclass(frozen=True)
@@ -311,6 +341,85 @@ class ReportingManager:
                 f"Für {format_month_label(year, month)} zuerst «eingereicht» erfassen.")
         if errors:
             raise InvalidInput(errors)
-        self._invoices.save_invoice(InvoiceRecord(year, month, data.submitted_on, data.submitted_amount,
-                                                  data.received_on, data.received_amount, data.remark.strip()))
-        return self.show_invoice(year, month)
+        with transaction.atomic():
+            before = self.show_invoice(year, month)
+            self._invoices.save_invoice(InvoiceRecord(year, month, data.submitted_on, data.submitted_amount,
+                                                      data.received_on, data.received_amount, data.remark.strip()))
+            after = self.show_invoice(year, month)
+            self._lock_with_invoice(before.status != "open", after.status != "open", year, month)
+        return after
+
+    # --- Nicht fakturierte Nächte (IVR-02) -----------------------------------------------------------
+
+    def _lock_with_invoice(self, was_submitted: bool, submitted: bool, year: int, month: int) -> None:
+        """Beim Einreichen alle Nächte festhalten; Einreichen zurückgenommen = wieder offen. Spätere Änderungen an
+        der Rechnung (z. B. erhalten) lassen wieder geöffnete Angaben offen."""
+        record = self._invoices.get_uninvoiced_nights(year, month)
+        if submitted and not was_submitted:
+            self._store_nights(record, lock=True)
+        elif not submitted and record.locked_reasons is not None:
+            self._store_nights(record, lock=False)
+
+    def _store_nights(self, record: UninvoicedNightsRecord, *, lock: bool) -> None:
+        nights = self._assign_nights(record)
+        locked = {n.day.day: n.reason.key for n in nights if n.reason} if lock else None
+        self._invoices.save_uninvoiced_nights(replace(record, locked_reasons=locked))
+
+    def _assign_nights(self, record: UninvoicedNightsRecord) -> list[reporting.UninvoicedNight]:
+        """Aktueller Stand aus Aufenthalten (HE), erfassten Nachtwachen und den Änderungen von Hand."""
+        first, last = get_month_bounds(record.year, record.month)
+        end = last + timedelta(days=1)
+        basis = HelplessnessAllowanceAccess(self.context).load_calculation_basis(first, end)
+        locations = {o.id: ha_engine.Location(o.id, o.name, o.category) for o in basis.locations}
+        default = next(locations[o.id] for o in basis.locations if o.default)
+        stays = [ha_engine.Stay(s.start, s.end, locations[s.location_id], s.id) for s in basis.stays]
+        # Kategorie des Orts, nicht der Nacht: Spital ohne Bestätigung bleibt Spital
+        categories = {n.day: n.location.category for n in ha_engine.assign_nights(first, end, stays, default)}
+        recorded = {n.day for n in PlanningAccess(self.context).list_recorded_nights(first, end)}
+        return reporting.assign_night_reasons(categories, recorded, record.reasons)
+
+    def show_uninvoiced_nights(self, year: int, month: int) -> UninvoicedNightsView:
+        """IVR-02: Gründe der nicht fakturierten Nächte, vorausgefüllt; eingereicht = festgehaltener Stand."""
+        self.context.require_administration()
+        _check_period(year, month)
+        record = self._invoices.get_uninvoiced_nights(year, month)
+        nights = self._assign_nights(record)
+        locked = record.locked_reasons
+        if locked is not None:
+            nights = [replace(n, reason=reporting.REASON_BY_KEY[locked[n.day.day]] if n.day.day in locked else None)
+                      for n in nights]
+        recording_from = self._master.get_tenant(self.context.tenant_id).helplessness_allowance_recording_from
+        return UninvoicedNightsView(
+            nights, reporting.count_night_reasons(nights), record.other_reason, locked is not None,
+            self.show_invoice(year, month).status != "open",
+            recording_from is not None and get_month_bounds(year, month)[0] < recording_from)
+
+    def save_uninvoiced_nights(self, year: int, month: int, reasons: dict[int, str],
+                               other_reason: str = "") -> UninvoicedNightsView:
+        """IVR-02: Gründe von Hand ändern; gespeichert wird nur, was vom Vorschlag abweicht. Ist die Rechnung schon
+        eingereicht (wieder geöffnet), sperrt das Speichern die Angaben wieder."""
+        view = self.show_uninvoiced_nights(year, month)
+        if view.locked:
+            raise RuleViolation("Die IV-Rechnung ist eingereicht; die Nächte zuerst wieder öffnen.")
+        if any(r not in reporting.REASON_BY_KEY for r in reasons.values()):
+            raise RuleViolation("Unbekannter Grund.")
+        open_nights = {n.day.day: n.suggestion for n in view.nights if n.reason}
+        changes = {d: r for d, r in reasons.items() if d in open_nights and r != open_nights[d]}
+        other_reason = other_reason.strip()
+        if reporting.OTHER_REASON not in changes.values():
+            other_reason = ""
+        elif not other_reason:
+            raise RuleViolation("Bitte «Andere Gründe» begründen.")
+        with transaction.atomic():
+            self._store_nights(UninvoicedNightsRecord(year, month, changes, other_reason), lock=view.submitted)
+        return self.show_uninvoiced_nights(year, month)
+
+    def reopen_uninvoiced_nights(self, year: int, month: int) -> None:
+        """IVR-02: Angaben einer eingereichten Rechnung wieder öffnen (Entscheid 17.12.2026); sie folgen danach
+        wieder den aktuellen Aufenthalten und Nachtwachen. Die Rechnung selbst bleibt eingereicht."""
+        self.context.require_administration()
+        _check_period(year, month)
+        record = self._invoices.get_uninvoiced_nights(year, month)
+        if record.locked_reasons is None:
+            raise RuleViolation("Die Nächte sind bereits offen.")
+        self._store_nights(record, lock=False)

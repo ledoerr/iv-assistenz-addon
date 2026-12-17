@@ -9,23 +9,26 @@ Assistenzpersonen, aus den freigegebenen Abrechnungen. Zum Übertragen von Hand.
 Diese Einsätze fehlen in den Werten unten.</div>{% endif %}
 {% with s=ansicht.summary %}
 {% if s.lines %}
-<table>
+<div style="overflow-x:auto"><table>
 <thead><tr><th>Leistung</th><th class="zahl">Anzahl</th><th class="zahl">Ansatz</th><th class="zahl">Betrag</th></tr></thead>
 <tbody>{% for l in s.lines %}<tr><td>{{ l.label }}</td>
   <td class="zahl">{% if l.nights %}{{ l.quantity|zahl }}{% else %}{{ l.quantity|zahl }} h <span class="klein">({{ l.quantity|dauer }})</span>{% endif %}</td>
   <td class="zahl">{{ l.rate|chf }}</td><td class="zahl">{{ l.amount|chf }}</td></tr>{% endfor %}</tbody>
 <tfoot><tr><th colspan="3">Total</th><th class="zahl">{{ s.total|chf }}</th></tr></tfoot>
-</table>
+</table></div>
 {% if s.rounding_difference %}<p class="klein">Die Summe der einzelnen Abrechnungen ergibt {{ s.statements_total|chf }}
 (Rundung pro Person, Differenz {{ s.rounding_difference|chf }}). Massgebend ist das Total wie im Formular.</p>{% endif %}
 
 <h3>Pro Assistenzperson</h3>
-<table>
+<div style="overflow-x:auto"><table>
 <thead><tr><th>Assistenzperson</th><th>Qualifikation</th><th class="zahl">Stunden</th><th class="zahl">Nächte</th><th class="zahl">IV-Vergütung</th></tr></thead>
 <tbody>{% for p in s.persons %}<tr><td>{{ p.name }}</td><td>{{ p.qualification }}</td><td class="zahl">{{ p.hours|zahl }}</td>
   <td class="zahl">{{ p.nights }}</td><td class="zahl">{{ p.amount|chf }}</td></tr>{% endfor %}</tbody>
-</table>
+</table></div>
 
+{% include "verwaltung/_iv_naechte.html" with n=naechte %}
+
+<h2>Belege und Status</h2>
 <p class="aktionen">
   <a class="knopf" href="{% url 'verwaltung:iv_belege' insured_person.id year month %}">Belegpaket (ZIP) herunterladen</a>
   <a class="knopf hell" href="{% url 'verwaltung:iv_rechnung' insured_person.id year month %}">Eingereicht / erhalten erfassen</a>

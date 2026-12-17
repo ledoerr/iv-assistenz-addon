@@ -35,6 +35,7 @@ urlpatterns = [
     path(M + "auswertungen/<int:year>/deklaration.pdf", reports.declaration_pdf, name="deklaration_pdf"),
     path(M + "auswertungen/<int:year>/iv/<int:month>/", reports.invoice, name="iv_rechnung"),
     path(M + "auswertungen/<int:year>/iv/<int:month>/formular/", reports.invoice_form, name="iv_formular"),
+    path(M + "auswertungen/<int:year>/iv/<int:month>/naechte/", reports.uninvoiced_nights, name="iv_naechte"),  # IVR-02
     path(M + "auswertungen/<int:year>/iv/<int:month>/belege.zip", reports.supporting_documents, name="iv_belege"),
     path(M + "personen/", views.relatives, name="personen"),
     path(M + "personen/<int:assignment_id>/login-link/", views.send_login_link, name="login_link"),

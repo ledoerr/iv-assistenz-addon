@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Iterable, Mapping
+from typing import Container, Iterable, Mapping
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -357,6 +357,60 @@ def compile_invoice(year: int, month: int, statements: Iterable[tuple[str, Month
                       for name, m in statements), key=lambda p: p.name)
     return InvoiceSummary(year, month, lines, persons, sum((l.amount for l in lines), ZERO),
                           sum((p.amount for p in persons), ZERO))
+
+
+@dataclass(frozen=True)
+class NightReason:
+    """IVR-02: Grund einer nicht fakturierten Nacht, Wortlaut und Reihenfolge wie im Formular 318.536."""
+
+    key: str
+    label: str
+    short: str
+    abbreviation: str
+
+
+OTHER_REASON = "other"
+NIGHT_REASONS = (
+    NightReason("institution", "Aufenthalt in Institution / Heim / Internat", "Institution / Heim", "Int"),
+    NightReason("hospital", "Spitalaufenthalt", "Spital", "Spi"),
+    NightReason("home_care", "Erbracht von einer Spitex-Organisation", "Spitex", "Spx"),
+    NightReason("relatives", "Unentgeltlich erbracht von Angehörigen", "Angehörige", "Ang"),
+    NightReason("shared_assistant", "Von einem anderen Bezüger in Rechnung gestellt (geteilte Assistenzperson)",
+                "Geteilte Assistenz", "Get"),
+    NightReason("continued_pay", "Lohnfortzahlungspflicht", "Lohnfortzahlung", "LF"),
+    NightReason(OTHER_REASON, "Andere Gründe", "Andere", "And"),
+)
+REASON_BY_KEY = {r.key: r for r in NIGHT_REASONS}
+#: HE-Kategorie des Orts → Grund; Spital auch ohne Bestätigung (die zählt nur für die HE)
+REASON_OF_CATEGORY = {"home": "relatives", "hospital": "hospital", "no_allowance": "institution",
+                      "care_home": "institution", "institution": "institution"}
+
+
+@dataclass(frozen=True)
+class UninvoicedNight:
+    """IVR-02: Nacht ab ``day``; ohne Grund = Nachtwache, die verrechnet wird."""
+
+    day: object  # date
+    reason: NightReason | None
+    suggestion: str = ""
+
+
+def assign_night_reasons(categories: Mapping[object, str], night_shifts: Container[object],
+                         changes: Mapping[int, str]) -> list[UninvoicedNight]:
+    """IVR-02: Nächte mit Nachtwache sind verrechnet; für die übrigen gilt der von Hand gewählte Grund, sonst der
+    Ort der Nacht (zu Hause = unentgeltlich durch Angehörige, Entscheid 17.12.2026)."""
+    nights = []
+    for day, category in sorted(categories.items()):
+        suggestion = REASON_OF_CATEGORY[category]
+        reason = None if day in night_shifts else REASON_BY_KEY[changes.get(day.day, suggestion)]
+        nights.append(UninvoicedNight(day, reason, suggestion))
+    return nights
+
+
+def count_night_reasons(nights: Iterable[UninvoicedNight]) -> list[tuple[NightReason, int]]:
+    """IVR-02: Anzahl Nächte pro Grund, alle Gründe in der Reihenfolge des Formulars."""
+    keys = [n.reason.key for n in nights if n.reason]
+    return [(r, keys.count(r.key)) for r in NIGHT_REASONS]
 
 
 #: AUS-04: Empfänger der Beiträge (wie die Zahlungsaufteilung, BER-09) → Beitragsarten

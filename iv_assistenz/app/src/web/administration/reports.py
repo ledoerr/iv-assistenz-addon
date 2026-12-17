@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from managers.reporting import InvoiceInput, ReportingManager
 from utilities import clock
@@ -84,12 +85,34 @@ def invoice(request, tenant, year, month):
 @tenant_administration
 def invoice_form(request, tenant, year, month):
     """IVR-01: Werte für das Online-Formular 318.536 zum Übertragen von Hand."""
+    manager = ReportingManager(request.context)
     try:
-        view = ReportingManager(request.context).show_invoice_form(year, month)
+        view, nights = manager.show_invoice_form(year, month), manager.show_uninvoiced_nights(year, month)
     except RuleViolation:
         raise Http404
     return render(request, "verwaltung/iv_formular.html", {
-        "insured_person": tenant, "bereich": "auswertungen", "ansicht": view, "year": year, "month": month})
+        "insured_person": tenant, "bereich": "auswertungen", "ansicht": view, "year": year, "month": month,
+        "naechte": nights})
+
+
+@tenant_administration
+@require_POST
+def uninvoiced_nights(request, tenant, year, month):
+    """IVR-02: Gründe der nicht fakturierten Nächte speichern bzw. nach dem Einreichen wieder öffnen."""
+    manager = ReportingManager(request.context)
+    if not 1 <= month <= 12 or not 2000 <= year <= 2100:
+        raise Http404
+    try:
+        if "oeffnen" in request.POST:
+            manager.reopen_uninvoiced_nights(year, month)
+            messages.success(request, "Nicht fakturierte Nächte wieder geöffnet. Speichern sperrt sie wieder.")
+        else:
+            reasons = {day: request.POST[f"nacht_{day}"] for day in range(1, 32) if f"nacht_{day}" in request.POST}
+            manager.save_uninvoiced_nights(year, month, reasons, request.POST.get("begruendung", "")[:200])
+            messages.success(request, "Nicht fakturierte Nächte gespeichert.")
+    except RuleViolation as e:
+        messages.error(request, str(e))
+    return redirect(reverse("verwaltung:iv_formular", args=[tenant.id, year, month]) + "#naechte")
 
 
 @tenant_administration

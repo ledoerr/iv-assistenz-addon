@@ -58,3 +58,31 @@ class DisabilityInsuranceInvoice(models.Model):
 
     def __str__(self):
         return f"IV-Rechnung {self.month:02d}/{self.year}"
+
+
+class UninvoicedNights(models.Model):
+    """IVR-02: Gründe der nicht fakturierten Nächte (Formular 318.536) pro Mandant und Monat.
+
+    ``reasons`` enthält nur die von Hand geänderten Nächte (Tag des Monats → Grund), die übrigen folgen dem
+    Vorschlag aus Aufenthalten und Nachtwachen. ``locked_reasons`` hält beim Einreichen alle Nächte fest
+    (leer = offen).
+    """
+
+    insured_person = models.ForeignKey("master_data.InsuredPerson", verbose_name="betreute Person",
+                                       on_delete=models.CASCADE, related_name="uninvoiced_nights")
+    year = models.PositiveIntegerField("jahr")
+    month = models.PositiveSmallIntegerField("monat")
+    reasons = models.JSONField("gründe von Hand", default=dict, blank=True)
+    other_reason = models.CharField("begründung andere Gründe", max_length=200, blank=True)
+    locked_reasons = models.JSONField("gründe beim Einreichen", null=True, blank=True)
+    updated_at = models.DateTimeField("geändert am", auto_now=True)
+
+    class Meta:
+        verbose_name = "Nicht fakturierte Nächte"
+        verbose_name_plural = "Nicht fakturierte Nächte"
+        ordering = ["insured_person", "year", "month"]
+        constraints = [models.UniqueConstraint(fields=["insured_person", "year", "month"],
+                                               name="unique_uninvoiced_nights_month")]
+
+    def __str__(self):
+        return f"Nicht fakturierte Nächte {self.month:02d}/{self.year}"

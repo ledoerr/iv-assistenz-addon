@@ -1,9 +1,9 @@
-"""NFA-07 InvoiceAccess: Status der IV-Rechnung pro Mandant und Monat (IVR-05).
+"""NFA-07 InvoiceAccess: Status der IV-Rechnung pro Mandant und Monat (IVR-05) und Gründe der nicht fakturierten Nächte (IVR-02).
 
 Gilt für den Mandanten des Kontexts; nur dessen Verwaltung (sonst `NotFound`, MAN-14).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
@@ -21,6 +21,17 @@ class InvoiceRecord:
     received_on: date | None = None
     received_amount: Decimal | None = None
     remark: str = ""
+
+
+@dataclass(frozen=True)
+class UninvoicedNightsRecord:
+    """IVR-02: von Hand geänderte Gründe und, sobald eingereicht, der festgehaltene Stand (Tag → Grund)."""
+
+    year: int
+    month: int
+    reasons: dict[int, str] = field(default_factory=dict)
+    other_reason: str = ""
+    locked_reasons: dict[int, str] | None = None
 
 
 FIELDS = ("submitted_on", "submitted_amount", "received_on", "received_amount", "remark")
@@ -60,3 +71,18 @@ class InvoiceAccess:
         i, _ = db_payroll.DisabilityInsuranceInvoice.objects.update_or_create(
             insured_person_id=tenant_id, year=record.year, month=record.month, defaults=values)
         return self._record(i)
+
+    def get_uninvoiced_nights(self, year: int, month: int) -> UninvoicedNightsRecord:
+        """IVR-02: gespeicherte Angaben des Monats; ohne Eintrag leer und offen."""
+        n = db_payroll.UninvoicedNights.objects.filter(
+            insured_person_id=self._tenant_id(), year=year, month=month).first()
+        if n is None:
+            return UninvoicedNightsRecord(year, month)
+        locked = None if n.locked_reasons is None else {int(d): r for d, r in n.locked_reasons.items()}
+        return UninvoicedNightsRecord(year, month, {int(d): r for d, r in n.reasons.items()}, n.other_reason, locked)
+
+    def save_uninvoiced_nights(self, record: UninvoicedNightsRecord) -> None:
+        db_payroll.UninvoicedNights.objects.update_or_create(
+            insured_person_id=self._tenant_id(), year=record.year, month=record.month,
+            defaults={"reasons": record.reasons, "other_reason": record.other_reason,
+                      "locked_reasons": record.locked_reasons})

@@ -2,6 +2,10 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.38 (17.12.2026)
+
+- IVR-02 umgesetzt (App-Version 0.38.0, Entscheide 17.12.2026): nicht fakturierte Nächte im Kalender der Seite «IV-Rechnung», vorausgefüllt aus Aufenthalten und Nachtwachen, gesperrt mit dem Einreichen und wieder zu öffnen. IVR-03 zurückgestellt, mit Abklärung: geteilte Assistenzperson ist mandantenübergreifend
+
 ## 0.37 (17.12.2026)
 
 - DOS-11 neu und umgesetzt (App-Version 0.37.0, Wunsch 17.12.2026): Monatsseite der Verwaltung mit Knopf «Alle herunterladen (ZIP)» für Dossier, Assistenzperson und IV. BER-09 auf «umgesetzt»: F-04 entschieden (Verdoppelung der Verwaltungskosten im Akonto ist ein Fehler der ODS; die App rechnete bereits richtig)

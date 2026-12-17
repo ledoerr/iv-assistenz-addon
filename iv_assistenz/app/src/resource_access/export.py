@@ -48,6 +48,7 @@ TABLES = (
     ("shift_change", db_recording.ShiftChange, "employment__insured_person"),
     ("payroll_statement", db_payroll.PayrollStatement, "month__employment__insured_person"),
     ("disability_insurance_invoice", db_payroll.DisabilityInsuranceInvoice, "insured_person"),
+    ("uninvoiced_nights", db_payroll.UninvoicedNights, "insured_person"),
     ("helplessness_allowance_rate", db_ha.HelplessnessAllowanceRate, "insured_person"),
     ("location", db_ha.Location, "location"),
     ("stay", db_ha.Stay, "insured_person"),

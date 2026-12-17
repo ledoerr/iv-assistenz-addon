@@ -1,0 +1,77 @@
+{# IVR-02: nicht fakturierte Nächte im Kalender zuordnen. Erwartet `n` (UninvoicedNightsView). #}
+<style>
+  .gruende { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.9rem; }
+  .gruende button { min-height:2.75rem; padding:.35rem .8rem; border:2px solid; font-size:1rem; }
+  .gruende button[aria-pressed=true] { outline:3px solid #f59e0b; outline-offset:2px; font-weight:700; }
+  .nachtkalender { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; max-width:560px; }
+  .nachtkalender .wt { font-size:.8rem; color:#4b5563; text-align:center; }
+  .nachtkalender button { min-width:0; min-height:3.1rem; margin:0; padding:2px 0; border:1px solid; border-radius:8px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:.85rem; line-height:1.25; }
+  .nachtkalender button:disabled { cursor:default; opacity:1; }
+  .g-institution { background:#ccfbf1; color:#0f766e; border-color:#0f766e; } .g-hospital { background:#ffedd5; color:#9a3412; border-color:#9a3412; }
+  .g-home_care { background:#ede9fe; color:#5b21b6; border-color:#5b21b6; } .g-relatives { background:#f3f4f6; color:#374151; border-color:#374151; }
+  .g-shared_assistant { background:#fef9c3; color:#713f12; border-color:#713f12; } .g-continued_pay { background:#fce7f3; color:#9d174d; border-color:#9d174d; }
+  .g-other { background:#fff; color:#111827; border-color:#111827; } .g-wache { background:var(--blau); color:#fff; border-color:var(--blau); }
+</style>
+<h2 id="naechte">Nicht fakturierte Nächte {% if n.locked %}<span class="status freigegeben">gesperrt</span>{% endif %}</h2>
+<p class="klein">{{ n.nights|length }} Nächte, davon {{ n.night_shifts }} mit Nachtwache. Für die übrigen {{ n.total }} verlangt die IV einen Grund.</p>
+{% if n.locked %}<div class="meldung success">Die IV-Rechnung ist eingereicht. Angezeigt ist der Stand beim Einreichen.</div>
+{% elif n.submitted %}<div class="meldung">Die IV-Rechnung ist eingereicht, die Nächte sind offen. Speichern sperrt sie.</div>{% endif %}
+{% if n.without_stays and not n.locked %}<div class="meldung">Für diesen Monat werden keine Aufenthalte erfasst (HE-Erfassung ab). Heim- und Spitalnächte bitte von Hand zuordnen.</div>{% endif %}
+{% if ansicht.not_approved and not n.locked %}<p class="klein">Nachtwachen noch nicht freigegebener Abrechnungen zählen hier schon als verrechnet.</p>{% endif %}
+<form method="post" id="nachtgruende" action="{% url 'verwaltung:iv_naechte' insured_person.id year month %}">{% csrf_token %}
+{% if not n.locked %}<p><strong>1. Grund wählen</strong></p>
+<div class="gruende" role="group" aria-label="Grund wählen">{% for g, anzahl in n.counts %}<button type="button" class="g-{{ g.key }}" data-grund="{{ g.key }}" data-kz="{{ g.abbreviation }}" data-name="{{ g.short }}" aria-pressed="{% if g.key == 'home_care' %}true{% else %}false{% endif %}">{{ g.short }}</button>{% endfor %}</div>
+<p><strong>2. Nächte antippen</strong></p>{% endif %}
+<div class="nachtkalender">
+  <span class="wt">Mo</span><span class="wt">Di</span><span class="wt">Mi</span><span class="wt">Do</span><span class="wt">Fr</span><span class="wt">Sa</span><span class="wt">So</span>
+  {% for x in n.leading_blanks %}<span></span>{% endfor %}
+  {% for x in n.nights %}{% if x.reason %}<button type="button" class="g-{{ x.reason.key }}" data-tag="{{ x.day.day }}" data-vorschlag="{{ x.suggestion }}" aria-label="{{ x.day|date:'j. F' }}: {{ x.reason.short }}"{% if n.locked %} disabled{% endif %}><span>{{ x.day.day }}</span><strong>{{ x.reason.abbreviation }}</strong></button>{% if not n.locked %}<input type="hidden" name="nacht_{{ x.day.day }}" value="{{ x.reason.key }}">{% endif %}
+  {% else %}<button type="button" class="g-wache" disabled aria-label="{{ x.day|date:'j. F' }}: Nachtwache"><span>{{ x.day.day }}</span><strong>NW</strong></button>{% endif %}{% endfor %}
+</div>
+<p class="klein">Jedes Feld ist die Nacht, die an diesem Tag beginnt. <strong>NW</strong> = Nachtwache, wird verrechnet.
+Vorausgefüllt aus den Aufenthalten (HE); Nächte zu Hause ohne Nachtwache gelten als «Angehörige».</p>
+<p><strong>{% if not n.locked %}3. {% endif %}Ins Formular übertragen</strong></p>
+<table>
+<thead><tr><th>Grund (wie im Formular)</th><th class="zahl">Anzahl Nächte</th></tr></thead>
+<tbody>{% for g, anzahl in n.counts %}<tr><td>{{ g.label }}{% if g.key == "other" and n.locked and n.other_reason %}: {{ n.other_reason }}{% endif %}</td><td class="zahl"><strong data-anzahl="{{ g.key }}">{{ anzahl }}</strong></td></tr>{% endfor %}</tbody>
+<tfoot><tr><th>Zusammen</th><th class="zahl">{{ n.total }}</th></tr></tfoot>
+</table>
+{% if n.locked %}<p><button class="hell" name="oeffnen" value="1">Wieder öffnen</button></p>
+{% else %}
+<div id="andere"><label for="begruendung">Begründung für «Andere Gründe»</label>
+<input type="text" id="begruendung" name="begruendung" maxlength="200" value="{{ n.other_reason }}"></div>
+<p class="aktionen"><button>Nächte speichern</button> <button type="button" class="hell" id="vorschlag">Vorschlag wiederherstellen</button></p>
+<p class="klein" id="ungespeichert" role="status"></p>{% endif %}
+</form>
+{% if not n.locked %}<script>
+(function () {
+  const form = document.getElementById("nachtgruende"), gruende = [...form.querySelectorAll("[data-grund]")];
+  const felder = [...form.querySelectorAll("[data-tag]")], andere = document.getElementById("andere");
+  let grund = gruende.find((g) => g.getAttribute("aria-pressed") === "true");
+  const wert = (f) => form.elements["nacht_" + f.dataset.tag];
+  function zaehlen() {
+    gruende.forEach((g) => {
+      form.querySelector(`[data-anzahl="${g.dataset.grund}"]`).textContent = felder.filter((f) => wert(f).value === g.dataset.grund).length;
+    });
+    const noetig = felder.some((f) => wert(f).value === "other");
+    andere.hidden = !noetig;
+    form.elements.begruendung.required = noetig;
+  }
+  function setzen(feld, schluessel) {
+    const g = gruende.find((x) => x.dataset.grund === schluessel);
+    wert(feld).value = schluessel;
+    feld.className = "g-" + schluessel;
+    feld.querySelector("strong").textContent = g.dataset.kz;
+    feld.setAttribute("aria-label", feld.getAttribute("aria-label").split(":")[0] + ": " + g.dataset.name);
+    document.getElementById("ungespeichert").textContent = "Änderungen noch nicht gespeichert.";
+  }
+  gruende.forEach((g) => g.addEventListener("click", () => {
+    grund = g;
+    gruende.forEach((x) => x.setAttribute("aria-pressed", x === g ? "true" : "false"));
+  }));
+  felder.forEach((f) => f.addEventListener("click", () => { setzen(f, grund.dataset.grund); zaehlen(); }));
+  document.getElementById("vorschlag").addEventListener("click", () => { felder.forEach((f) => setzen(f, f.dataset.vorschlag)); zaehlen(); });
+  zaehlen();
+})();
+</script>{% endif %}
