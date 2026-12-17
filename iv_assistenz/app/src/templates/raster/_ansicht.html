@@ -1,0 +1,15 @@
+{# ERF-19: Monat nur zum Anschauen, so dicht, dass er auf einen Bildschirm passt. Erwartet `raster` (GridView). #}
+{% load chf date_extras %}{% include "raster/_stil.html" %}
+<div class="raster dicht{% if not raster.show_nights %} ohne-nacht{% endif %}">
+  {% if raster.night_before %}<div class="vormonat" role="img" aria-label="{{ raster.night_before.date|night_label }}, im Vormonat erfasst"></div>{% endif %}
+  {% for d in raster.days %}
+  <div class="tag{% if d.day.isoweekday > 5 %} wochenende{% endif %}{% if d.day.isoweekday == 1 %} montag{% endif %}" style="grid-row:{{ d.row }} / span 2">
+    <span class="datum">{{ d.day|date:"D" }} <strong>{{ d.day.day }}</strong></span>
+    <span class="text">{% for e in d.shifts %}<strong>{{ e.hours|dauer_kurz }}</strong>{% if e.remark %} <span>{{ e.remark }}</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+      {% for e in d.morning %}{% if e.remark %} <span>Morgen: {{ e.remark }}</span>{% endif %}{% endfor %}
+      {% if d.night and d.night.remark and not d.night.hours %} <span>Nacht: {{ d.night.remark }}</span>{% endif %}</span>
+    {% if d.morning %}<span class="morgen" title="Stunden am Morgen nach der Nachtwache">+ {{ d.morning_hours|dauer_kurz }}</span>{% endif %}
+  </div>
+  {% if d.night %}<div class="nacht recorded" style="grid-row:{{ d.night_row }} / span 2" title="{{ d.day|night_label }}">Nacht</div>{% endif %}
+  {% endfor %}
+</div>

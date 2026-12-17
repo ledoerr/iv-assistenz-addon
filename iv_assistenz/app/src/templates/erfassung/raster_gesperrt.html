@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% load date_extras %}
+{% block title %}{{ m.label }}{% endblock %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+{% include "erfassung/_raster_kopf.html" %}
+{% include "raster/_ansicht.html" %}
+<div class="balken {{ m.status }}">
+  {% if ansicht.before_recording %}{{ ansicht.describe_lock }}
+  {% elif m.status == "approved" %}<strong>Freigegeben{% if m.approved_at %} am {{ m.approved_at|date:"j.n.Y" }}{% endif %}</strong>
+  {% else %}<strong>Eingereicht, wartet auf die Freigabe</strong><br>Änderungen macht jetzt die Verwaltung.{% endif %}
+  {% if m.confirmed_at %}<br><span class="klein">Eingereicht und bestätigt am {{ m.confirmed_at|date:"j.n.Y" }}</span>{% endif %}
+  {% if dokument %}<br><a class="knopf" href="{% url 'erfassung:dokument' dokument.version_id %}" target="_blank" rel="noopener">Abrechnung öffnen (PDF)</a>{% endif %}
+</div>
+{% endblock %}

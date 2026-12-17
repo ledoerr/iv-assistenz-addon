@@ -2,6 +2,10 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.35 (17.12.2026)
+
+- ERF-19 neu und umgesetzt (App-Version 0.35.0): Erfassung im Raster mit den Nächten zwischen den Tagen, Liste als zweite Ansicht, Raster nur lesend für eingereichte und freigegebene Monate und für die Verwaltung. ERF-18 umgesetzt: Morgenstunden sind ihrer Nachtwache zugeordnet statt mit einer Bemerkung beschriftet. ERF-06: Einsätze eines Tages in zeitlicher Folge statt in der Reihenfolge der Erfassung
+
 ## 0.34 (17.12.2026)
 
 - PLA-15 bis PLA-17 umgesetzt (App-Version 0.34.0): Kalender-Abos unter «Mein Konto» (Assistenzperson) und in den Einstellungen des Mandanten (Orte, Nachtwachen; Angehörige sehen sie in der HE), Nachtwachen-Zeit beim Mandanten (leer = 22:00–06:00) und bei der Anstellung, Adresse beim Ort und «zu Hause», Datenschutz «voll/neutral»

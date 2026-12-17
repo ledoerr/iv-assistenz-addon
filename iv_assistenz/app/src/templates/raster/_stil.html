@@ -1,0 +1,28 @@
+{# ERF-19: Raster eines Monats; pro Tag zwei halbe Zeilen, die Nacht liegt um eine halbe Zeile versetzt. #}
+<style>
+  .raster { display:grid; grid-template-columns:minmax(0,1fr) 5.75rem; grid-auto-rows:minmax(1.45rem,auto); column-gap:.5rem; }
+  .raster.ohne-nacht { grid-template-columns:minmax(0,1fr); }
+  .raster .tag { grid-column:1; display:flex; align-items:center; gap:.5rem; padding:0 .3rem; border-bottom:1px solid var(--rand);
+    color:inherit; text-decoration:none; }
+  .raster .tag.wochenende { background:var(--grau); } .raster .tag.gewaehlt { background:#dbe6f2; }
+  .raster .tag.zu { color:#6b7280; }
+  .raster .datum { flex:none; width:3.2rem; }
+  .raster .text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .raster .text span { font-size:.875rem; color:#4b5563; }
+  .raster .morgen { flex:none; background:#1b2a4a; color:#fff; border-radius:99px; padding:.15rem .55rem; font-size:.875rem;
+    font-weight:600; white-space:nowrap; }
+  .raster .nacht { grid-column:2; margin:2px 0; border:3px solid transparent; background-clip:padding-box; border-radius:12px; padding:0; display:flex;
+    align-items:center; justify-content:center; font-size:1rem; font-weight:600; text-decoration:none; color:#4b5563; background-color:var(--grau); }
+  .raster .nacht.recorded { background-color:#1b2a4a; color:#fff; }
+  .raster .nacht.suggested { background-color:#fef3c7; color:#1b2a4a; } .raster .nacht.planned { background-color:#dfe4ee; color:#1b2a4a; }
+  .raster .nacht.gewaehlt { border-color:#f59e0b; }
+  .raster .vormonat { grid-column:2; grid-row:1; margin:0 3px 2px; border-radius:0 0 9px 9px; background:#1b2a4a; }
+  .raster.dicht { grid-template-columns:minmax(0,1fr) 5rem; grid-auto-rows:minmax(.63rem,auto); font-size:.9rem; line-height:1.25rem; }
+  .raster.dicht.ohne-nacht { grid-template-columns:minmax(0,1fr); }
+  .raster.dicht .tag { border-bottom:0; align-items:flex-start; } .raster.dicht .tag.montag { border-top:1px solid var(--rand); }
+  .raster.dicht .text { white-space:normal; overflow-wrap:anywhere; }
+  .raster.dicht .morgen { padding:0 .5rem; font-size:.8rem; line-height:1.1rem; }
+  .raster.dicht .nacht { margin:1px 0; border:0; border-radius:7px; font-size:.8rem; line-height:1.1rem; }
+  .balken { border-radius:10px; padding:.8rem 1rem; margin:1rem 0; background:#fef3c7; } .balken.approved { background:#dcfce7; }
+  .balken .knopf { margin:.6rem .4rem 0 0; }
+</style>

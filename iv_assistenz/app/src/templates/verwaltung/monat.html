@@ -7,6 +7,10 @@
 {% if fehler %}<div class="meldung error">{{ fehler }} <a href="{% url 'verwaltung:cockpit' insured_person.id %}">Fehlende Angaben im Cockpit</a></div>{% endif %}
 {% for h in d.notes %}<div class="meldung">{{ h }}</div>{% endfor %}
 
+<div style="max-width:26rem;margin-bottom:1rem">{% include "raster/_ansicht.html" %}
+{% if m.status != "open" %}<div class="balken {{ m.status }}"><strong>{% if m.status == "approved" %}Freigegeben{% if m.approved_at %} am {{ m.approved_at|date:"j.n.Y" }}{% endif %}{% else %}Eingereicht, wartet auf die Freigabe{% endif %}</strong><br>
+  {% if d %}<a class="knopf" href="{% url 'verwaltung:pdf' insured_person.id employment.id m.year m.month 'dossier' %}" target="_blank" rel="noopener">Dossier (PDF)</a>{% endif %}<a class="knopf hell" href="#{% if m.status == 'approved' %}oeffnen{% else %}aktionen{% endif %}">{% if m.status == "approved" %}Wieder öffnen …{% else %}Freigeben oder zurückweisen …{% endif %}</a></div>{% endif %}</div>
+
 {% if d %}
 <div class="karte">
 <table>
@@ -42,7 +46,7 @@
 <p class="klein">Nachtwache ausser Haus (z. B. Begleitung im Spital) bestätigen, damit der Hinweis entfällt. <a href="{% url 'he:planung' insured_person.id m.year m.month %}?next={{ request.get_full_path|urlencode }}">Planung des Monats ›</a></p>
 {% endif %}
 
-<h2>Aktionen</h2>
+<h2 id="aktionen">Aktionen</h2>
 {% if m.status != "approved" %}
 <form method="post" action="{% url 'verwaltung:freigeben' insured_person.id employment.id m.year m.month %}" style="display:inline">{% csrf_token %}
 {% if planung.to_adopt %}<label class="schalter"><input type="checkbox" name="adopt_planning" value="1" checked>
@@ -53,7 +57,7 @@
 {% if m.status == "open" %}<span class="klein"> Noch nicht von der Assistenzperson eingereicht.</span>{% endif %}
 {% endif %}
 {% if m.status != "open" %}
-<form method="post" action="{% url 'verwaltung:zurueckweisen' insured_person.id employment.id m.year m.month %}" class="karte" style="margin-top:1rem">{% csrf_token %}
+<form method="post" action="{% url 'verwaltung:zurueckweisen' insured_person.id employment.id m.year m.month %}" class="karte" id="oeffnen" style="margin-top:1rem">{% csrf_token %}
 <label for="grund">{% if m.status == "approved" %}Korrektur: Monat wieder öffnen{% else %}Zurückweisen{% endif %}</label>
 <input type="text" name="grund" id="grund" placeholder="Grund">
 {% if m.status == "approved" %}<input type="hidden" name="korrektur" value="1">{% endif %}
@@ -65,7 +69,7 @@
 
 <h2>Einsätze</h2>
 <table><tr><th>Datum</th><th class="zahl">Stunden</th><th>Nacht</th><th>Bemerkung</th><th></th></tr>
-{% for e in shifts %}<tr><td>{{ e.date|date:"D d.m.Y" }}</td><td class="zahl">{{ e.hours|zahl }}</td><td>{% if e.night_shift %}✓{% endif %}</td><td>{{ e.remark }}</td>
+{% for e in shifts %}<tr><td>{{ e.date|date:"D d.m.Y" }}</td><td class="zahl">{{ e.hours|zahl }}</td><td>{% if e.night_shift %}✓{% endif %}</td><td>{{ e.remark }}{% if e.follows_night %}{% if e.remark %}<br>{% endif %}<span class="klein">Morgen nach Nachtwache</span>{% endif %}</td>
 <td>{% if bearbeitbar %}<a href="{% url 'verwaltung:einsatz' insured_person.id employment.id e.id %}">bearbeiten</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="klein">Keine Einsätze.</td></tr>{% endfor %}
 </table>
 {% if bearbeitbar %}<p><a class="knopf hell" href="{% url 'verwaltung:einsatz_neu' insured_person.id employment.id m.year m.month %}">Einsatz für {{ employment.first_name }} erfassen</a></p>

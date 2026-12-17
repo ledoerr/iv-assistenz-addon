@@ -28,10 +28,12 @@ class ShiftRecord:
     remark: str
     created_by_id: int | None
     employment_id: int | None = None
+    follows_night: bool = False  # ERF-18: Stunden am Morgen nach der Nachtwache des Vortags
 
 
 def _shift(e: db_recording.Shift) -> ShiftRecord:
-    return ShiftRecord(e.pk, e.date, e.hours, e.night_shift, e.remark, e.created_by_id, e.employment_id)
+    return ShiftRecord(e.pk, e.date, e.hours, e.night_shift, e.remark, e.created_by_id, e.employment_id,
+                       e.follows_night)
 
 
 @dataclass(frozen=True)
@@ -91,11 +93,13 @@ class ShiftData:
     hours: Decimal
     night_shift: bool = False
     remark: str = ""
+    follows_night: bool = False
 
 
 @dataclass(frozen=True)
 class ShiftChangeRecord:
-    """ERF-11: ein Eintrag im Änderungsprotokoll; `before`/`after`: date (ISO), hours, night_shift, remark."""
+    """ERF-11: ein Eintrag im Änderungsprotokoll; `before`/`after`: date (ISO), hours, night_shift, remark; `follows_night` nur
+    bei Stunden am Morgen nach der Nachtwache (ab 0.35)."""
 
     changed_at: datetime
     changed_by: str
@@ -107,7 +111,8 @@ class ShiftChangeRecord:
 
 def _values(e) -> dict:
     return {"date": e.date.isoformat(), "hours": str(Decimal(e.hours).quantize(Decimal("0.01"))),
-            "night_shift": e.night_shift, "remark": e.remark}
+            "night_shift": e.night_shift, "remark": e.remark,
+            **({"follows_night": True} if e.follows_night else {})}
 
 
 class ShiftAccess:
@@ -130,8 +135,10 @@ class ShiftAccess:
         self._require_employment(employment_id)
         m = (db_recording.PayrollMonth.objects.filter(employment_id=employment_id, year=year, month=month)
              .select_related("confirmed_by").first())
+        # ERF-06: zeitliche Folge am selben Tag (Morgen nach der Nacht, Tagesstunden, Nacht), unabhängig von der
+        # Reihenfolge der Erfassung
         records = (db_recording.Shift.objects.filter(employment_id=employment_id, date__year=year, date__month=month)
-                   .order_by("date", "id"))
+                   .order_by("date", "-follows_night", "night_shift", "id"))
         shifts = tuple(_shift(e) for e in records)
         if m is None:
             return MonthRecord(employment_id, year, month, db_recording.PayrollMonth.OPEN, None, None, None, "", shifts)
@@ -185,7 +192,8 @@ class ShiftAccess:
         self._require_employment(employment_id)
         with transaction.atomic():
             e = db_recording.Shift.objects.create(employment_id=employment_id, date=data.date, hours=data.hours,
-                                       night_shift=data.night_shift, remark=data.remark, created_by_id=self.context.user_id)
+                                       night_shift=data.night_shift, remark=data.remark,
+                                       follows_night=data.follows_night, created_by_id=self.context.user_id)
             self._log(employment_id, e.pk, db_recording.ShiftChange.CREATED, None, _values(data))
         return e.pk
 
@@ -193,7 +201,8 @@ class ShiftAccess:
         old = self.get_shift(employment_id, shift_id)
         with transaction.atomic():
             db_recording.Shift.objects.filter(pk=shift_id).update(date=data.date, hours=data.hours, night_shift=data.night_shift,
-                                                       remark=data.remark, changed_at=clock.now())
+                                                       remark=data.remark, follows_night=data.follows_night,
+                                                       changed_at=clock.now())
             if _values(old) != _values(data):
                 self._log(employment_id, shift_id, db_recording.ShiftChange.CHANGED, _values(old), _values(data))
 

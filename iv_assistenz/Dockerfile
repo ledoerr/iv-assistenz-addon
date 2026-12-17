@@ -32,4 +32,4 @@ ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["/addon/run.sh"]
 
 # NFA-06: von tools/addon_bauen.sh gesetzt
-ENV IV_GIT_COMMIT=74fc4bf
+ENV IV_GIT_COMMIT=65dd2b9

@@ -1,0 +1,130 @@
+{% extends "base.html" %}{% load chf date_extras %}
+{% block title %}{{ m.label }}{% endblock %}
+{% block mainklasse %}schmal{% endblock %}
+{% block inhalt %}
+{# ERF-19: Jeder Tipp ist ein gewöhnlicher Link oder ein Formular; das Skript unten lädt nur den Inhalt nach. #}
+{% url 'erfassung:monat' employment.id m.year m.month as hier %}{% url 'erfassung:eintragen' employment.id m.year m.month as eintragen %}
+{% include "erfassung/_raster_kopf.html" %}{% include "raster/_stil.html" %}
+{% if m.rejection_reason %}<div class="meldung error bleibt">Zurückgewiesen: {{ m.rejection_reason }}</div>{% endif %}
+<form method="post" id="tippen" action="{{ eintragen }}">{% csrf_token %}</form>
+<div class="raster{% if not raster.show_nights %} ohne-nacht{% endif %}">
+  {% if raster.night_before %}<div class="vormonat" role="img" aria-label="{{ raster.night_before.date|night_label }}, im Vormonat erfasst"></div>{% endif %}
+  {% for d in raster.days %}
+  <{% if d.recordable %}a href="{{ hier }}?tag={{ d.day.day }}"{% else %}div{% endif %} id="t{{ d.day.day }}" class="tag{% if d.day.isoweekday > 5 %} wochenende{% endif %}{% if not d.recordable %} zu{% endif %}{% if blatt.kind == "day" and blatt.day.day == d.day %} gewaehlt{% endif %}"{% if d.today %} data-heute{% endif %} style="grid-row:{{ d.row }} / span 2">
+    <span class="datum">{{ d.day|date:"D" }} <strong>{{ d.day.day }}</strong></span>
+    <span class="text">{% if d.shifts %}<strong>{{ d.hours|dauer_kurz }}</strong> <span{% if d.shifts|length > 1 %} title="{{ d.shifts|length }} Einsätze">{{ d.shifts|length }}×{% else %}>{{ d.shifts.0.remark }}{% endif %}</span>{% elif d.today %}<span>heute</span>{% endif %}</span>
+    {% if d.morning %}<span class="morgen" title="Stunden am Morgen nach der Nachtwache">+ {{ d.morning_hours|dauer_kurz }}</span>{% endif %}
+  </{% if d.recordable %}a{% else %}div{% endif %}>
+  {% if raster.show_nights %}{% if d.night_state == "free" %}{% if employment.night_shifts %}<button form="tippen" name="nacht_erfassen" value="{{ d.day.day }}" id="n{{ d.day.day }}" class="nacht" style="grid-row:{{ d.night_row }} / span 2" aria-label="{{ d.day|night_label }} erfassen">+</button>{% endif %}
+  {% elif d.night_state != "closed" %}<{% if d.recordable %}a href="{{ hier }}?nacht={{ d.day.day }}"{% else %}div{% endif %} id="n{{ d.day.day }}" class="nacht {{ d.night_state }}{% if blatt.kind == "night" or blatt.kind == "planned" %}{% if blatt.day.day == d.day %} gewaehlt{% endif %}{% endif %}" style="grid-row:{{ d.night_row }} / span 2" title="{{ d.day|night_label }}">{% if d.night_state == "recorded" %}Nacht{% elif d.night_state == "suggested" %}Nacht?{% else %}geplant{% endif %}</{% if d.recordable %}a{% else %}div{% endif %}>{% endif %}{% endif %}
+  {% endfor %}
+</div>
+{% if spaeter %}<p class="klein" style="margin-top:1.4rem">Danach geplant: {% for p in spaeter %}{{ p.day|night_label }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+
+<section class="blatt" aria-live="polite">
+{% if not blatt %}
+  <p>Tag oder Nacht antippen, um zu erfassen.</p>
+  {% if ansicht.shifts %}<a class="knopf hell breit" href="{{ hier }}?einreichen=1">Monat einreichen …</a>{% endif %}
+{% elif blatt.kind == "planned" %}
+  <div class="zeile"><h2>{{ blatt.day.day|night_label }}</h2><a class="knopf hell" href="{{ hier }}">Schliessen</a></div>
+  <p>Von der Verwaltung geplant.{% if blatt.day.planned.remark %} «{{ blatt.day.planned.remark }}»{% endif %}{% if blatt.can_dismiss %} Hast du diese Nacht gemacht?{% endif %}</p>
+  <div class="zeile"><button form="tippen" class="dunkel" name="nacht_erfassen" value="{{ blatt.day.day.day }}">{% if blatt.can_dismiss %}Ja, erfassen{% else %}Erfassen{% endif %}</button>
+    {% if blatt.can_dismiss %}<button form="tippen" class="hell" name="nacht_verwerfen" value="{{ blatt.day.day.day }}">Nein</button>{% endif %}</div>
+{% elif blatt.kind == "submit" %}
+  <div class="zeile"><h2>{{ m.label }} einreichen</h2><a class="knopf hell" href="{{ hier }}">Abbrechen</a></div>
+  {% if blatt.open_nights %}<p class="hinweis">Geplant, aber noch nicht bestätigt: {% for n in blatt.open_nights %}{{ n|night_label }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  <form method="post" data-ganz action="{% url 'erfassung:einreichen' employment.id m.year m.month %}">{% csrf_token %}
+    <div class="schalter" style="align-items:flex-start">{{ blatt.form.confirmation }}<label for="id_confirmation" style="margin:0;font-weight:400;font-size:1rem">{{ blatt.form.confirmation.label }}</label></div>
+    <button class="breit" style="margin:0">Einreichen: {{ ansicht.hours|dauer_kurz }}{% if raster.show_nights %}, {{ ansicht.nights }} {{ ansicht.nights|pluralize:"Nacht,Nächte" }}{% endif %}</button>
+  </form>
+  <p class="klein">Danach sind keine Änderungen mehr möglich. Die Bestätigung ersetzt die Unterschrift auf dem Rapport.</p>
+{% else %}
+  <form method="post" id="eingabe" action="{{ eintragen }}">{% csrf_token %}
+    <input type="hidden" name="{% if blatt.kind == 'night' %}nacht{% else %}tag{% endif %}" value="{{ blatt.day.day.day }}">
+    {% if blatt.kind == "day" and blatt.shift %}<input type="hidden" name="shift" value="{{ blatt.shift.id }}">{% endif %}
+    <div class="zeile"><h2>{% if blatt.kind == "night" %}{{ blatt.day.day|night_label }}{% else %}{{ blatt.day.day|date:"D j.n." }}{% endif %}</h2>
+      {% if blatt.kind == "night" %}<button form="tippen" class="weg" name="nacht_entfernen" value="{{ blatt.day.day.day }}">{% if blatt.hours %}Nacht und Morgen entfernen{% else %}Entfernen{% endif %}</button>
+      {% elif blatt.shift %}<button form="tippen" class="weg" name="stunden_entfernen" value="{{ blatt.shift.id }}">Entfernen</button>{% endif %}
+      <button name="fertig" value="1">Fertig</button></div>
+    {% if blatt.entries %}<div class="chips rund">{% for e in blatt.entries %}<a id="e{{ e.id }}" href="{{ hier }}?tag={{ blatt.day.day.day }}&einsatz={{ e.id }}"{% if blatt.shift.id == e.id %} class="an" aria-current="true"{% endif %}>{% if e in blatt.day.morning %}Morgen {% endif %}{{ e.hours|dauer_kurz }}{% if e.remark %} {{ e.remark|truncatechars:24 }}{% endif %}</a>{% endfor %}<a id="eneu" href="{{ hier }}?tag={{ blatt.day.day.day }}&einsatz=neu"{% if not blatt.shift %} class="an" aria-current="true"{% endif %}>+ weiterer</a></div>{% endif %}
+    {% if blatt.kind == "day" or blatt.morning_possible %}
+    <div class="klein">{% if blatt.kind == "night" %}Stunden am Morgen danach{% elif blatt.shift %}Stunden{% else %}Stunden des neuen Einsatzes{% endif %}</div>
+    <div class="chips wahl">{% if blatt.kind == "night" %}<button name="quick" value="0" id="q0"{% if not blatt.hours and not blatt.exact %} class="an" aria-pressed="true"{% endif %}>keine</button>{% endif %}{% for h in blatt.choices %}<button name="quick" value="{{ h|zahl }}" id="q{{ forloop.counter }}"{% if h == blatt.hours and not blatt.exact %} class="an" aria-pressed="true"{% endif %}>{{ h|dauer_kurz }}</button>{% endfor %}<a id="genau" href="{{ hier }}?{% if blatt.kind == 'night' %}nacht{% else %}tag{% endif %}={{ blatt.day.day.day }}{% if blatt.kind == 'day' %}&einsatz={% if blatt.shift %}{{ blatt.shift.id }}{% else %}neu{% endif %}{% endif %}&genau=1"{% if blatt.exact %} class="an" aria-current="true"{% endif %}>genau</a></div>
+    {% if blatt.exact %}<div class="dauer"><input type="text" class="dauer-h" name="hours_0" id="genau_h" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Stunden" value="{{ blatt.hours|stunden_teil }}"><span>h</span><input type="text" class="dauer-m" name="hours_1" id="genau_m" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Minuten" value="{{ blatt.hours|minuten_teil }}"><span>min</span></div>{% endif %}
+    {% else %}<p class="klein">Stunden am Morgen danach kannst du morgen ergänzen.</p>{% endif %}
+    {% if blatt.shift %}<input type="text" name="remark" id="bemerkung" maxlength="200" placeholder="Bemerkung (optional)" aria-label="Bemerkung" value="{{ blatt.shift.remark }}">{% endif %}
+  </form>
+{% endif %}
+</section>
+<style>
+  .blatt { position:sticky; bottom:0; z-index:2; margin:1.6rem -1rem 0; padding:.7rem 1rem 1rem; background:var(--grau); border-top:1px solid var(--rand); }
+  .blatt p { margin:.2rem 0 .6rem; } .blatt h2 { margin:0; flex:1; font-size:1.1rem; } .blatt .zeile { display:flex; align-items:center; gap:.5rem; min-height:2.75rem; margin-bottom:.4rem; }
+  .blatt .knopf.breit { display:block; text-align:center; } .blatt p + .zeile button { flex:1; min-height:3rem; } .blatt .dunkel { background:#1b2a4a; }
+  .blatt .weg { background:none; color:var(--rot); padding:.6rem .3rem; font-size:.95rem; } .blatt .hinweis { background:#fef3c7; border-radius:8px; padding:.6rem .8rem; }
+  .blatt .chips { margin:.3rem 0 .6rem; } .blatt .chips a, .blatt .chips button { min-height:2.75rem; display:flex; align-items:center; justify-content:center; padding:0 .6rem;
+    font-size:1rem; background:#fff; color:var(--blau); border:1px solid var(--blau); border-radius:8px; text-decoration:none; }
+  .blatt .wahl > * { flex:1 1 auto; } .blatt .rund a { border:0; border-radius:99px; padding:0 .8rem; } .blatt .rund a.an { background:#dbe6f2; color:#111827; }
+  .blatt .wahl .an { background:var(--blau); color:#fff; } .blatt .dauer { margin-bottom:.6rem; }
+  main.laedt { opacity:.6; pointer-events:none; } .raster .tag, .raster .nacht { scroll-margin:5rem 0 20rem; }
+</style>
+<script>
+(function(){
+  var main = document.querySelector('main');
+  function zeige(text){
+    var alt = main.querySelector('.netzfehler'); if (alt) alt.remove();
+    var d = document.createElement('div'); d.className = 'meldung error netzfehler'; d.setAttribute('role', 'alert'); d.textContent = text;
+    main.querySelector('.blatt').prepend(d);
+  }
+  function geaendert(){
+    var f = main.querySelector('#eingabe');
+    return !!f && Array.prototype.some.call(f.querySelectorAll('input[type=text]'), function(i){ return i.value !== i.defaultValue; });
+  }
+  function ordne(){
+    var blatt = main.querySelector('.blatt');
+    main.querySelectorAll(':scope > .meldung.error:not(.bleibt)').forEach(function(m){ m.setAttribute('role', 'alert'); blatt.prepend(m); });
+    var g = main.querySelector('.raster .gewaehlt'); if (g) g.scrollIntoView({block: 'nearest'});
+  }
+  async function lade(url, daten){
+    var antwort = await fetch(url, daten ? {method: 'POST', body: daten} : {});
+    var neu = new DOMParser().parseFromString(await antwort.text(), 'text/html').querySelector('main');
+    if (!antwort.ok || !neu || !neu.querySelector('.blatt')) return antwort;
+    var fokus = document.activeElement && document.activeElement.id;
+    main.innerHTML = neu.innerHTML;
+    history.replaceState(null, '', antwort.url);
+    ordne();
+    var ziel = fokus && document.getElementById(fokus); if (ziel) ziel.focus({preventScroll: true});
+    return null;
+  }
+  async function tue(url, daten, sichern){
+    if (main.classList.contains('laedt')) return;
+    main.classList.add('laedt');
+    var schreibt = !!daten || sichern;
+    try {
+      if (sichern) {
+        var f = main.querySelector('#eingabe'), rest = await lade(f.action, new FormData(f));
+        if (!rest && main.querySelector('.blatt .meldung.error')) return;
+        if (rest) { location.reload(); return; }
+      }
+      var r = await lade(url, daten);
+      if (r) { if (r.ok) location.reload();  /* abgemeldet oder Monat inzwischen gesperrt */ else zeige((schreibt ? 'Nicht gespeichert' : 'Nicht geladen') + ' (Fehler ' + r.status + '). Bitte die Seite neu laden.'); }
+    } catch (e) {
+      zeige((schreibt ? 'Nicht gespeichert' : 'Nicht geladen') + ': keine Verbindung. Bitte nochmals versuchen.');
+    } finally { main.classList.remove('laedt'); }
+  }
+  main.addEventListener('click', function(ev){
+    var a = ev.target.closest('a'); if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || !a.closest('.raster, .blatt')) return;
+    ev.preventDefault(); tue(a.href, null, geaendert());
+  });
+  main.addEventListener('submit', function(ev){
+    var f = ev.target; if (f.hasAttribute('data-ganz')) return;
+    ev.preventDefault();
+    var daten = new FormData(f), k = ev.submitter, entfernt = k && k.classList.contains('weg'); if (k && k.name) daten.append(k.name, k.value);
+    tue(f.action, daten, f.id !== 'eingabe' && !entfernt && geaendert());
+  });
+  window.addEventListener('beforeunload', function(ev){ if (geaendert() && !main.classList.contains('laedt')) ev.preventDefault(); });
+  ordne();
+  var heute = main.querySelector('[data-heute]');
+  if (heute && !main.querySelector('.raster .gewaehlt')) heute.scrollIntoView({block: 'center'});
+})();
+</script>
+{% endblock %}

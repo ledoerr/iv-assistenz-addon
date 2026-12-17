@@ -72,6 +72,27 @@ def dauer(wert):
 
 
 @register.filter
+def dauer_kurz(wert):
+    """ERF-19: Stunden im Raster als «1 h 45» (Minuten ohne Einheit, nur mit Stunden)."""
+    text = str(dauer(wert))
+    return text.removesuffix(" min") if " h " in text else text
+
+
+@register.filter
+def stunden_teil(wert):
+    """ERF-15: ganze Stunden für das Feld «h»; leer ohne Wert."""
+    d = _dec(wert)
+    return durations.split_hours(d)[0] if d else ""
+
+
+@register.filter
+def minuten_teil(wert):
+    """ERF-15: Minuten für das Feld «min»; leer bei vollen Stunden."""
+    d = _dec(wert)
+    return durations.split_hours(d)[1] or "" if d else ""
+
+
+@register.filter
 def zeitpunkt(iso):
     if not iso:
         return ""

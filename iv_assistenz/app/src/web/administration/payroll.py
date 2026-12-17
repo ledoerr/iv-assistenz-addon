@@ -34,12 +34,13 @@ def month_detail(request, tenant, employment_id, year, month):
     try:
         employment = manager.get_employment(employment_id)
         view = manager.show_month(employment_id, year, month)
+        grid = ShiftManager(request.context).show_grid(employment_id, year, month)
     except NotFound:
         raise Http404
     return render(request, "verwaltung/monat.html", {
         "insured_person": tenant, "bereich": "assistenz", "m": view.month, "bearbeitbar": view.editable,
         "employment": employment, "d": view.snapshot, "fehler": view.error, "shifts": view.month.shifts,
-        "archiv": view.versions, "varianten": VARIANTS, "planung": _night_plan(request, employment_id, year, month),
+        "raster": grid, "archiv": view.versions, "varianten": VARIANTS, "planung": _night_plan(request, employment_id, year, month),
         "protokoll": ShiftManager(request.context).list_changes(employment_id, year, month),
     })
 

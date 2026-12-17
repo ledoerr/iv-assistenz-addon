@@ -1,1 +1,1 @@
-{% load chf %}{{ v.date|slice:"8:10" }}.{{ v.date|slice:"5:7" }}. {% if v.hours != "0.00" %}{{ v.hours|dauer }}{% endif %}{% if v.night_shift %}{% if v.hours != "0.00" %} + {% endif %}Nacht{% endif %}{% if v.remark %} «{{ v.remark }}»{% endif %}
+{% load chf %}{{ v.date|slice:"8:10" }}.{{ v.date|slice:"5:7" }}. {% if v.hours != "0.00" %}{{ v.hours|dauer }}{% endif %}{% if v.night_shift %}{% if v.hours != "0.00" %} + {% endif %}Nacht{% endif %}{% if v.follows_night %} (Morgen nach Nachtwache){% endif %}{% if v.remark %} «{{ v.remark }}»{% endif %}

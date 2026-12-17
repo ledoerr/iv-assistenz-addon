@@ -4,7 +4,9 @@ from . import views
 
 urlpatterns = [
     path("", views.current, name="aktuell"),
-    path("<int:employment_id>/<int:year>/<int:month>/", views.month, name="monat"),
+    path("<int:employment_id>/<int:year>/<int:month>/", views.month_grid, name="monat"),  # ERF-19
+    path("<int:employment_id>/<int:year>/<int:month>/eintragen/", views.record_in_grid, name="eintragen"),
+    path("<int:employment_id>/<int:year>/<int:month>/liste/", views.month_list, name="liste"),
     path("<int:employment_id>/<int:year>/<int:month>/einreichen/", views.submit_month, name="einreichen"),
     path("<int:employment_id>/vorschlag/<int:year>/<int:month>/<int:day>/", views.planned_night,
          name="vorschlag"),

@@ -1,0 +1,12 @@
+{% load chf %}<div class="rasterkopf">
+  <a class="knopf hell" href="{% url 'erfassung:monat' employment.id vor.year vor.month %}" aria-label="Vorheriger Monat">‹</a>
+  {% if nach_erlaubt %}<a class="knopf hell" href="{% url 'erfassung:monat' employment.id nach.year nach.month %}" aria-label="Nächster Monat">›</a>{% endif %}
+  <div class="titel"><h1>{{ m.label }}</h1><span class="klein">bei {{ employment.tenant_name }} · {{ m.status_label }}</span></div>
+  <div class="summe"><strong>{{ ansicht.hours|dauer_kurz }}</strong>{% if raster.show_nights %}<br><strong>{{ ansicht.nights }} {{ ansicht.nights|pluralize:"Nacht,Nächte" }}</strong>{% endif %}</div>
+</div>
+<p class="klein wege">{% if mehrere %}<a href="{% url 'erfassung:aktuell' %}">Person wechseln</a> · {% endif %}<a href="{% url 'erfassung:dokumente' %}">Meine Abrechnungen</a> · <a href="{% url 'erfassung:liste' employment.id m.year m.month %}">Als Liste</a></p>
+<style>
+  .rasterkopf { display:flex; align-items:center; gap:.5rem; position:sticky; top:0; z-index:2; background:#fff; padding:.5rem 0; margin-top:-.5rem; border-bottom:1px solid var(--rand); }
+  .rasterkopf .knopf { padding:.6rem .95rem; } .rasterkopf .titel { flex:1; min-width:0; } .rasterkopf h1 { margin:0; font-size:1.15rem; }
+  .rasterkopf .summe { text-align:right; white-space:nowrap; line-height:1.3; } .wege { margin:.4rem 0 .6rem; } .wege a { display:inline-block; padding:.2rem 0; }
+</style>

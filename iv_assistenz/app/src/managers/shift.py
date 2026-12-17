@@ -62,7 +62,62 @@ class MonthView:
         return rules.describe_month_lock(self.month.label, self.month.status, hint)
 
 
+@dataclass(frozen=True)
+class GridDay:
+    """ERF-19: ein Tag im Raster mit der Nacht, die an diesem Tag beginnt."""
+
+    day: date
+    #: Tagesstunden (ohne die Stunden am Morgen nach einer Nachtwache)
+    shifts: tuple[ShiftRecord, ...]
+    #: Stunden am Morgen nach der Nachtwache des Vortags (ERF-13)
+    morning: tuple[ShiftRecord, ...]
+    night: ShiftRecord | None
+    #: Stand der Nacht, siehe `engines.rules.classify_night`
+    night_state: str
+    planned: PlannedNight | None
+    #: Morgen des Folgetags, auch im nächsten Monat
+    morning_after: tuple[ShiftRecord, ...]
+    recordable: bool
+    today: bool
+
+    @property
+    def hours(self) -> Decimal:
+        return sum((e.hours for e in self.shifts), Decimal("0"))
+
+    @property
+    def morning_hours(self) -> Decimal:
+        return sum((e.hours for e in self.morning), Decimal("0"))
+
+    @property
+    def morning_after_hours(self) -> Decimal:
+        return sum((e.hours for e in self.morning_after), Decimal("0"))
+
+    @property
+    def row(self) -> int:
+        """Zeile im Raster: pro Tag zwei halbe Zeilen; die Nacht beginnt eine halbe Zeile später."""
+        return 2 * self.day.day - 1
+
+    @property
+    def night_row(self) -> int:
+        return 2 * self.day.day
+
+
+@dataclass(frozen=True)
+class GridView:
+    """ERF-19: Monat als Raster; die Nächte liegen zwischen den Tagen."""
+
+    month: MonthView
+    days: tuple[GridDay, ...]
+    #: Nachtwache vom letzten Tag des Vormonats auf den 1. (ragt in den Monat)
+    night_before: ShiftRecord | None
+    #: Spalte der Nächte nur, wenn Nachtwachen hinterlegt oder erfasst sind (ERF-14)
+    show_nights: bool
+
+
 class ShiftManager:
+    #: ERF-19: Schnellwahl der Morgenstunden
+    MORNING_QUICK_HOURS = rules.MORNING_QUICK_HOURS
+
     def __init__(self, context: Context):
         self.context = context
         self._shifts = ShiftAccess(context)
@@ -89,6 +144,37 @@ class ShiftManager:
                          sum((e.hours for e in m.shifts), Decimal("0")),
                          len({e.date for e in m.shifts if e.night_shift}), m.shifts, tuple(planned),
                          tuple(suggestions), before_recording)
+
+    def show_grid(self, employment_id: int, year: int, month: int) -> GridView:
+        """ERF-19: Monat als Raster, für die Assistenzperson und (nur lesend) für die Verwaltung."""
+        view = self.show_month(employment_id, year, month)
+        first, last = get_month_bounds(year, month)
+        today, recording_from = clock.today(), view.employment.recording_from
+        night_before = self._find_night(employment_id, first - timedelta(days=1))
+        nights = {e.date: e for e in view.shifts if e.night_shift}
+        planned = {p.day: p for p in view.planned_nights if not p.dismissed}
+
+        def is_morning(e: ShiftRecord) -> bool:
+            return e.follows_night and (e.date - timedelta(days=1) in nights or (e.date == first and bool(night_before)))
+
+        mornings: dict[date, list[ShiftRecord]] = {}
+        for e in view.shifts:
+            if is_morning(e):
+                mornings.setdefault(e.date, []).append(e)
+        if last in nights:
+            mornings[last + timedelta(days=1)] = self._list_mornings(employment_id, last)
+        days = []
+        for number in range(last.day):
+            day = first + timedelta(days=number)
+            days.append(GridDay(
+                day, tuple(e for e in view.shifts if e.date == day and e.hours and not is_morning(e)),
+                tuple(mornings.get(day, ())), nights.get(day),
+                rules.classify_night(day, recorded=day in nights, planned=day in planned, today=today,
+                                     recording_from=recording_from),
+                planned.get(day), tuple(mornings.get(day + timedelta(days=1), ())),
+                rules.is_day_recordable(day, today, recording_from), day == today))
+        return GridView(view, tuple(days), night_before,
+                        bool(view.employment.night_shifts or nights or night_before))
 
     @staticmethod
     def _suggestions(planned: list[PlannedNight], month: MonthRecord) -> list[PlannedNight]:
@@ -153,7 +239,7 @@ class ShiftManager:
                                                                       data.remark))]
             if follow_up is not None:
                 ids.append(self._shifts.record_shift(employment_id, ShiftData(
-                    follow_up.date, follow_up.hours, False, rules.FOLLOW_UP_REMARK)))
+                    follow_up.date, follow_up.hours, follows_night=True)))
         return ids
 
     def update_shift(self, employment_id: int, shift_id: int, data: ShiftInput) -> None:
@@ -161,13 +247,97 @@ class ShiftManager:
         old = self._shifts.get_shift(employment_id, shift_id)
         self._require_editable(employment_id, old.date)
         self._check(employment, data, exclude_id=shift_id)
-        self._shifts.update_shift(employment_id, shift_id, ShiftData(data.date, data.hours, data.night_shift,
-                                                                     data.remark))
+        follows_night = old.follows_night and data.date == old.date and not data.night_shift
+        with transaction.atomic():
+            self._shifts.update_shift(employment_id, shift_id, ShiftData(data.date, data.hours, data.night_shift,
+                                                                         data.remark, follows_night))
+            if old.night_shift and (data.date != old.date or not data.night_shift):
+                self._release_mornings(employment_id, old.date)
 
     def delete_shift(self, employment_id: int, shift_id: int) -> None:
         old = self._shifts.get_shift(employment_id, shift_id)
         self._require_editable(employment_id, old.date)
-        self._shifts.delete_shift(employment_id, shift_id)
+        with transaction.atomic():
+            self._shifts.delete_shift(employment_id, shift_id)
+            if old.night_shift:
+                self._release_mornings(employment_id, old.date)
+
+    # --- Erfassen im Raster (ERF-19) -----------------------------------------------------------------
+
+    def change_shift(self, employment_id: int, shift_id: int, hours: Decimal | None = None,
+                     remark: str | None = None) -> None:
+        """Nur Stunden und/oder Bemerkung eines Einsatzes ändern; `None` lässt den Wert stehen."""
+        old = self._shifts.get_shift(employment_id, shift_id)
+        new = ShiftInput(old.date, old.hours if hours is None else hours, old.night_shift,
+                         old.remark if remark is None else remark)
+        if (new.hours, new.remark) != (old.hours, old.remark):
+            self.update_shift(employment_id, shift_id, new)
+
+    def change_night(self, employment_id: int, night: date, morning_hours: Decimal | None = None,
+                     remark: str | None = None) -> None:
+        """Bemerkung der Nachtwache und Stunden am Morgen danach ändern (ERF-13); `None` lässt den Wert stehen,
+        0 Stunden entfernen den Morgen. Die Morgenstunden sind ein eigener Einsatz am Folgetag mit allen Regeln."""
+        shift = self._get_night(employment_id, night)
+        with transaction.atomic():
+            if remark is not None:
+                self.change_shift(employment_id, shift.id, remark=remark)
+            if morning_hours is not None:
+                self._set_morning_hours(employment_id, night, morning_hours)
+
+    def _set_morning_hours(self, employment_id: int, night: date, hours: Decimal) -> None:
+        mornings = self._list_mornings(employment_id, night)
+        if not hours or len(mornings) > 1:
+            for e in mornings[1:] if hours else mornings:
+                self.delete_shift(employment_id, e.id)
+        if not hours:
+            return
+        if mornings:
+            self.change_shift(employment_id, mornings[0].id, hours=hours)
+            return
+        day = night + timedelta(days=1)
+        self._check(self._master.get_employment(employment_id), ShiftInput(day, hours))
+        self._shifts.record_shift(employment_id, ShiftData(day, hours, follows_night=True))
+
+    def remove_night(self, employment_id: int, night: date) -> None:
+        """Nachtwache samt Stunden am Morgen danach entfernen; Tagesstunden im selben Einsatz bleiben.
+        Ist einer der beiden Monate gesperrt, bleibt alles stehen."""
+        shift = self._get_night(employment_id, night)
+        with transaction.atomic():
+            for e in self._list_mornings(employment_id, night):
+                self.delete_shift(employment_id, e.id)
+            if shift.hours:
+                self.update_shift(employment_id, shift.id, ShiftInput(shift.date, shift.hours, False, shift.remark))
+            else:
+                self.delete_shift(employment_id, shift.id)
+
+    def remove_hours(self, employment_id: int, shift_id: int) -> None:
+        """Tages- oder Morgenstunden entfernen; eine Nachtwache im selben Einsatz bleibt."""
+        shift = self._shifts.get_shift(employment_id, shift_id)
+        if shift.night_shift:
+            self.change_shift(employment_id, shift_id, hours=Decimal("0"))
+        else:
+            self.delete_shift(employment_id, shift_id)
+
+    def _find_night(self, employment_id: int, night: date) -> ShiftRecord | None:
+        m = self._shifts.get_month(employment_id, night.year, night.month)
+        return next((e for e in m.shifts if e.date == night and e.night_shift), None)
+
+    def _get_night(self, employment_id: int, night: date) -> ShiftRecord:
+        shift = self._find_night(employment_id, night)
+        if shift is None:
+            raise RuleViolation(f"Für die Nacht vom {night:%d.%m.%Y} ist keine Nachtwache erfasst.")
+        return shift
+
+    def _list_mornings(self, employment_id: int, night: date) -> list[ShiftRecord]:
+        """Stunden am Morgen nach dieser Nacht (normalerweise höchstens ein Einsatz)."""
+        day = night + timedelta(days=1)
+        return [e for e in self._shifts.get_month(employment_id, day.year, day.month).shifts
+                if e.date == day and e.follows_night]
+
+    def _release_mornings(self, employment_id: int, night: date) -> None:
+        """Ohne die Nachtwache bleiben ihre Morgenstunden als gewöhnlicher Einsatz stehen (ERF-18)."""
+        for e in self._list_mornings(employment_id, night):
+            self._shifts.update_shift(employment_id, e.id, ShiftData(e.date, e.hours, e.night_shift, e.remark))
 
     def submit_month(self, employment_id: int, year: int, month: int, confirmed: bool) -> None:
         """ERF-07/ERF-12: einreichen mit digitaler Bestätigung."""

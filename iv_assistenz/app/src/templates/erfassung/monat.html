@@ -2,11 +2,11 @@
 {% block mainklasse %}schmal{% endblock %}
 {% block inhalt %}
 <div class="navi">
-  <a class="knopf hell" href="{% url 'erfassung:monat' employment.id vor.year vor.month %}">‹</a>
+  <a class="knopf hell" href="{% url 'erfassung:liste' employment.id vor.year vor.month %}">‹</a>
   <h1 style="margin:0">{{ m.label }}</h1>
-  {% if nach_erlaubt %}<a class="knopf hell" href="{% url 'erfassung:monat' employment.id nach.year nach.month %}">›</a>{% else %}<span style="width:2.5rem"></span>{% endif %}
+  {% if nach_erlaubt %}<a class="knopf hell" href="{% url 'erfassung:liste' employment.id nach.year nach.month %}">›</a>{% else %}<span style="width:2.5rem"></span>{% endif %}
 </div>
-<p>Für <strong>{{ employment.tenant_name }}</strong>{% if mehrere %} · <a href="{% url 'erfassung:aktuell' %}">wechseln</a>{% endif %} · <a href="{% url 'erfassung:dokumente' %}">Meine Abrechnungen</a></p>
+<p>Für <strong>{{ employment.tenant_name }}</strong>{% if mehrere %} · <a href="{% url 'erfassung:aktuell' %}">wechseln</a>{% endif %} · <a href="{% url 'erfassung:dokumente' %}">Meine Abrechnungen</a> · <a href="{% url 'erfassung:monat' employment.id m.year m.month %}">Als Raster</a></p>
 <p><span class="status {{ m.status }}">{{ m.status_label }}</span>
 {% if m.confirmed_at %} <span class="klein">bestätigt am {{ m.confirmed_at|date:"d.m.Y H:i" }}</span>{% endif %}</p>
 {% if ansicht.before_recording %}<div class="meldung">{{ ansicht.describe_lock }}</div>{% endif %}
@@ -36,9 +36,11 @@
 
 <h2>Erfasste Einsätze</h2>
 {% for e in shifts %}
-<div class="einsatz">
+<div class="einsatz"{% if e.follows_night and not forloop.first %} style="padding-left:1rem"{% endif %}>
   {% if bearbeitbar %}<a href="{% url 'erfassung:bearbeiten' e.id %}">{% else %}<span style="flex:1">{% endif %}
-    <strong>{{ e.date|date:"D d.m." }}</strong> · {% if e.hours %}{{ e.hours|dauer }}{% endif %}{% if e.hours and e.night_shift %} + {% endif %}{% if e.night_shift %}Nacht auf {{ e.date|add_days|date:"d.m." }}{% endif %}
+    {% if e.night_shift %}<strong>{{ e.date|night_label }}</strong>{% if e.hours %} · dazu {{ e.hours|dauer }} am Tag{% endif %}
+    {% elif e.follows_night %}{% if forloop.first %}<strong>{{ e.date|date:"D j.n." }}</strong> · {% endif %}Morgen · {{ e.hours|dauer }}
+    {% else %}<strong>{{ e.date|date:"D j.n." }}</strong> · {{ e.hours|dauer }}{% endif %}
     {% if e.remark %}<br><span class="klein">{{ e.remark }}</span>{% endif %}
   {% if bearbeitbar %}</a>{% else %}</span>{% endif %}
 </div>

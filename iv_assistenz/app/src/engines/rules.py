@@ -21,7 +21,16 @@ MONTH_STATUS_LABELS = {MONTH_OPEN: "offen", MONTH_SUBMITTED: "eingereicht", MONT
 MAX_HOURS_PER_DAY = Decimal("24")
 #: ERF-15: gespeichert wird auf 0,01 h (Minuten werden umgerechnet und gerundet)
 HOURS_PRECISION = Decimal("0.01")
-FOLLOW_UP_REMARK = "Morgen nach Nachtwache"
+
+#: ERF-19: Schnellwahl der Stunden am Morgen nach der Nachtwache
+MORNING_QUICK_HOURS = tuple(Decimal(h) for h in ("1", "1.5", "2"))
+
+# ERF-19: Stand einer Nacht im Raster
+NIGHT_RECORDED = "recorded"  # Nachtwache erfasst
+NIGHT_SUGGESTED = "suggested"  # geplant, vorbei, noch nicht bestätigt (PLA-04)
+NIGHT_PLANNED = "planned"  # geplant, heute oder später
+NIGHT_FREE = "free"  # kann erfasst werden
+NIGHT_CLOSED = "closed"  # Zukunft oder vor «Erfassung ab»
 
 #: ERF-16: Schnellwahl ohne (genügend) eigene Einsätze
 DEFAULT_QUICK_HOURS = tuple(Decimal(h) for h in ("1", "1.5", "2", "3", "4", "6", "8"))
@@ -47,6 +56,22 @@ def choose_quick_hours(counts: Mapping[Decimal, int], *, size: int = QUICK_HOURS
 def is_before_recording(day: date, recording_from: date | None) -> bool:
     """ERF-17: Tag liegt vor «Erfassung ab» des Mandanten (dort wird nichts in der App erfasst)."""
     return recording_from is not None and day < recording_from
+
+
+def is_day_recordable(day: date, today: date, recording_from: date | None) -> bool:
+    """ERF-09/ERF-17: Für diesen Tag (bzw. die Nacht ab diesem Tag) kann heute etwas erfasst werden."""
+    return day <= today and not is_before_recording(day, recording_from)
+
+
+def classify_night(day: date, *, recorded: bool, planned: bool, today: date, recording_from: date | None) -> str:
+    """ERF-19: Stand einer Nacht im Raster; `planned` ohne verworfene Vorschläge. Erfasst geht vor geplant."""
+    if recorded:
+        return NIGHT_RECORDED
+    if is_before_recording(day, recording_from):
+        return NIGHT_CLOSED
+    if planned:
+        return NIGHT_SUGGESTED if day < today else NIGHT_PLANNED
+    return NIGHT_FREE if day <= today else NIGHT_CLOSED
 
 
 def describe_recording_start(recording_from: date) -> str:

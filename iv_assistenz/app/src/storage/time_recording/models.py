@@ -60,7 +60,7 @@ class PayrollMonth(models.Model):
 
     def shifts(self):
         return Shift.objects.filter(employment=self.employment, date__year=self.year,
-                                      date__month=self.month).order_by("date", "id")
+                                      date__month=self.month).order_by("date", "-follows_night", "night_shift", "id")
 
     def totals(self):
         e = list(self.shifts())
@@ -97,6 +97,8 @@ class Shift(models.Model):
     hours = models.DecimalField("Assistenzstunden", max_digits=5, decimal_places=2, default=Decimal("0"))
     night_shift = models.BooleanField("Nachtwache", default=False)
     remark = models.CharField("bemerkung", max_length=200, blank=True)
+    #: ERF-13/18: Stunden am Morgen nach der Nachtwache des Vortags (Zuordnung statt Bemerkung)
+    follows_night = models.BooleanField("Morgen nach Nachtwache", default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="erstellt von", null=True, blank=True,
                                      on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField("erstellt am", auto_now_add=True)
