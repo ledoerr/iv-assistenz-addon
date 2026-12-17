@@ -80,8 +80,8 @@ class Document:
 
 
 @dataclass(frozen=True)
-class OwnDocumentsPackage:
-    """DOS-10: ZIP mit allen eigenen Abrechnungen der Assistenzperson."""
+class DocumentsPackage:
+    """ZIP mit PDFs: alle eigenen Abrechnungen (DOS-10) oder alle Dokumente eines Monats (DOS-11)."""
 
     content: bytes
     file_name: str
@@ -129,7 +129,7 @@ class PayrollManager:
         _, content, snapshot = self._archive.open_own_document(version_id)
         return Document(content, dossier.build_file_name(snapshot, "assistant"), False)
 
-    def create_own_documents_package(self) -> OwnDocumentsPackage:
+    def create_own_documents_package(self) -> DocumentsPackage:
         """DOS-10: alle eigenen Abrechnungen (wie `list_own_documents`), unverändert in einem ZIP."""
         documents = self._archive.open_own_documents()
         if not documents:
@@ -142,7 +142,7 @@ class PayrollManager:
                     name = name.removesuffix(".pdf") + f"_{document.version_id}.pdf"
                 used.add(name)
                 archive.writestr(name, content)
-        return OwnDocumentsPackage(buffer.getvalue(), f"{clock.today():%Y-%m-%d}_meine-abrechnungen.zip")
+        return DocumentsPackage(buffer.getvalue(), f"{clock.today():%Y-%m-%d}_meine-abrechnungen.zip")
 
     def show_month(self, employment_id: int, year: int, month: int) -> MonthStatement:
         m = self._shifts.get_month(employment_id, year, month)
@@ -204,6 +204,16 @@ class PayrollManager:
         snapshot = self.calculate_statement(employment_id, year, month)
         return Document(self._render(snapshot, variant, draft=True),
                         "ENTWURF_" + dossier.build_file_name(snapshot, variant), True)
+
+    def create_month_package(self, employment_id: int, year: int, month: int) -> DocumentsPackage:
+        """DOS-11: Dossier, Assistenzperson und IV eines Monats in einem ZIP, Inhalt und Namen wie einzeln."""
+        documents = {v: self.create_document(employment_id, year, month, v) for v in dossier.VARIANTS}
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            for document in documents.values():
+                archive.writestr(document.file_name, document.content)
+        base_name = documents["dossier"].file_name.removesuffix(f"_{dossier.FILE_SUFFIXES['dossier']}.pdf")
+        return DocumentsPackage(buffer.getvalue(), f"{base_name}_dokumente.zip")
 
     def open_archived_document(self, version_id: int, variant: str, with_version: bool = True) -> Document:
         """PDF einer archivierten Version; im Archiv mit Versionsnummer im Dateinamen."""

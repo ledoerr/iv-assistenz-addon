@@ -12,6 +12,7 @@ from managers.planning import PlanningManager
 from managers.shift import ShiftManager
 from utilities.errors import NotFound, RuleViolation
 from utilities.periods import format_month_label
+from web.common.responses import download
 from web.common.security import administration_required, tenant_administration
 
 
@@ -104,6 +105,19 @@ def pdf(request, tenant, employment_id, year, month, variant):
         messages.error(request, str(e))
         return _to_month(tenant, employment_id, year, month)
     return _pdf(document)
+
+
+@tenant_administration
+def documents_package(request, tenant, employment_id, year, month):
+    """DOS-11: Dossier, Assistenzperson und IV des Monats als ZIP (Entwürfe, solange nicht freigegeben)."""
+    try:
+        package = PayrollManager(request.context).create_month_package(employment_id, year, month)
+    except NotFound:
+        raise Http404
+    except RuleViolation as e:
+        messages.error(request, str(e))
+        return _to_month(tenant, employment_id, year, month)
+    return download(package)
 
 
 @tenant_administration

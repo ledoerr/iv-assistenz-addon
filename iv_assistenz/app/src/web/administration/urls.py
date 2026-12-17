@@ -20,6 +20,7 @@ urlpatterns = [
     path(A + "<int:year>/<int:month>/freigeben/", payroll.approve, name="freigeben"),
     path(A + "<int:year>/<int:month>/zurueckweisen/", payroll.reject, name="zurueckweisen"),
     path(A + "<int:year>/<int:month>/pdf/<str:variant>/", payroll.pdf, name="pdf"),
+    path(A + "<int:year>/<int:month>/dokumente.zip", payroll.documents_package, name="monat_zip"),  # DOS-11
     path(M + "archiv/<int:pk>/<str:variant>/", payroll.archived_pdf, name="archiv"),
     path(M + "he/", ha.overview, name="he"),
     path(M + "he/<int:year>/<int:quarter>/", ha.quarter, name="he_quartal"),

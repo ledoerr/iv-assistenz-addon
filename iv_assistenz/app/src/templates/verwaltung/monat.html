@@ -24,7 +24,7 @@
 </table>
 </div>
 <h2>Dokumente {% if m.status != "approved" %}<span class="klein">(Entwurf)</span>{% endif %}</h2>
-<p>{% for key, v in varianten.items %}<a class="knopf hell" href="{% url 'verwaltung:pdf' insured_person.id employment.id m.year m.month key %}" target="_blank" rel="noopener">{{ v.0 }}</a> {% endfor %}</p>
+<p>{% for key, v in varianten.items %}<a class="knopf hell" href="{% url 'verwaltung:pdf' insured_person.id employment.id m.year m.month key %}" target="_blank" rel="noopener">{{ v.0 }}</a> {% endfor %}<a class="knopf hell" href="{% url 'verwaltung:monat_zip' insured_person.id employment.id m.year m.month %}" target="_blank" rel="noopener">Alle herunterladen (ZIP)</a></p>
 <p class="klein">Dossier = Rapport + Lohnabrechnung + Abrechnung IV · Assistenzperson = Rapport + Lohnabrechnung · IV = Lohnabrechnung</p>
 {% endif %}
 

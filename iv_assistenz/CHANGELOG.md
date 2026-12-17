@@ -2,6 +2,10 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.37 (17.12.2026)
+
+- DOS-11 neu und umgesetzt (App-Version 0.37.0, Wunsch 17.12.2026): Monatsseite der Verwaltung mit Knopf «Alle herunterladen (ZIP)» für Dossier, Assistenzperson und IV. BER-09 auf «umgesetzt»: F-04 entschieden (Verdoppelung der Verwaltungskosten im Akonto ist ein Fehler der ODS; die App rechnete bereits richtig)
+
 ## 0.36 (17.12.2026)
 
 - DOS-10, SEC-11 umgesetzt (App-Version 0.36.0): Unter «Meine Abrechnungen» lädt ein Knopf alle angezeigten PDFs als ZIP herunter. Adressen mit der Endung `.invalid` gelten als Platzhalter und erhalten nie E-Mails; Vermerk bei der Anstellung und unter «Personen», Kästchen der Hinweis-Mail ausgegraut, Hinweis statt Knopf beim Login-QR; als eigene neue Adresse unter «Mein Konto» abgelehnt
