@@ -108,8 +108,6 @@ class GridView:
 
     month: MonthView
     days: tuple[GridDay, ...]
-    #: Nachtwache vom letzten Tag des Vormonats auf den 1. (ragt in den Monat)
-    night_before: ShiftRecord | None
     #: Spalte der Nächte nur, wenn Nachtwachen hinterlegt oder erfasst sind (ERF-14)
     show_nights: bool
 
@@ -150,6 +148,7 @@ class ShiftManager:
         view = self.show_month(employment_id, year, month)
         first, last = get_month_bounds(year, month)
         today, recording_from = clock.today(), view.employment.recording_from
+        # Die Nacht auf den 1. gehört zum Vormonat; hier zählt nur, dass die Stunden am 1. ihr Morgen sind
         night_before = self._find_night(employment_id, first - timedelta(days=1))
         nights = {e.date: e for e in view.shifts if e.night_shift}
         planned = {p.day: p for p in view.planned_nights if not p.dismissed}
@@ -173,8 +172,8 @@ class ShiftManager:
                                      recording_from=recording_from),
                 planned.get(day), tuple(mornings.get(day + timedelta(days=1), ())),
                 rules.is_day_recordable(day, today, recording_from), day == today))
-        return GridView(view, tuple(days), night_before,
-                        bool(view.employment.night_shifts or nights or night_before))
+        return GridView(view, tuple(days),
+                        bool(view.employment.night_shifts or nights))
 
     @staticmethod
     def _suggestions(planned: list[PlannedNight], month: MonthRecord) -> list[PlannedNight]:

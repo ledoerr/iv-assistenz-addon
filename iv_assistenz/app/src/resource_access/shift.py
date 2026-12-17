@@ -19,6 +19,10 @@ from utilities.errors import NotFound
 from utilities.security import Context
 
 
+#: Automatische Bemerkung bis 0.34; steht noch in freigegebenen Monaten (ERF-18)
+AUTOMATIC_MORNING_REMARK = "Morgen nach Nachtwache"
+
+
 @dataclass(frozen=True)
 class ShiftRecord:
     id: int
@@ -29,6 +33,11 @@ class ShiftRecord:
     created_by_id: int | None
     employment_id: int | None = None
     follows_night: bool = False  # ERF-18: Stunden am Morgen nach der Nachtwache des Vortags
+
+    @property
+    def visible_remark(self) -> str:
+        """Bemerkung zum Anzeigen; die frühere automatische sagt beim zugeordneten Morgen nichts Neues."""
+        return "" if self.follows_night and self.remark == AUTOMATIC_MORNING_REMARK else self.remark
 
 
 def _shift(e: db_recording.Shift) -> ShiftRecord:

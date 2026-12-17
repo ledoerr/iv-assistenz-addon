@@ -8,10 +8,9 @@
 {% if m.rejection_reason %}<div class="meldung error bleibt">Zurückgewiesen: {{ m.rejection_reason }}</div>{% endif %}
 <form method="post" id="tippen" action="{{ eintragen }}">{% csrf_token %}</form>
 <div class="raster{% if not raster.show_nights %} ohne-nacht{% endif %}">
-  {% if raster.night_before %}<div class="vormonat" role="img" aria-label="{{ raster.night_before.date|night_label }}, im Vormonat erfasst"></div>{% endif %}
   {% for d in raster.days %}
   <{% if d.recordable %}a href="{{ hier }}?tag={{ d.day.day }}"{% else %}div{% endif %} id="t{{ d.day.day }}" class="tag{% if d.day.isoweekday > 5 %} wochenende{% endif %}{% if not d.recordable %} zu{% endif %}{% if blatt.kind == "day" and blatt.day.day == d.day %} gewaehlt{% endif %}"{% if d.today %} data-heute{% endif %} style="grid-row:{{ d.row }} / span 2">
-    <span class="datum">{{ d.day|date:"D" }} <strong>{{ d.day.day }}</strong></span>
+    <span class="datum"><i>{{ d.day|date:"D" }}</i> <strong>{{ d.day.day }}</strong></span>
     <span class="text">{% if d.shifts %}<strong>{{ d.hours|dauer_kurz }}</strong> <span{% if d.shifts|length > 1 %} title="{{ d.shifts|length }} Einsätze">{{ d.shifts|length }}×{% else %}>{{ d.shifts.0.remark }}{% endif %}</span>{% elif d.today %}<span>heute</span>{% endif %}</span>
     {% if d.morning %}<span class="morgen" title="Stunden am Morgen nach der Nachtwache">+ {{ d.morning_hours|dauer_kurz }}</span>{% endif %}
   </{% if d.recordable %}a{% else %}div{% endif %}>

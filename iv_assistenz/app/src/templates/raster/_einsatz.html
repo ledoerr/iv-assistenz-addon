@@ -1,0 +1,5 @@
+{# Ein Einsatz in der Liste: Nacht, Morgen danach oder Tagesstunden. Erwartet `e` und `erster` (Morgen ohne Nacht darüber). #}
+{% load chf date_extras %}{% if e.night_shift %}<strong>{{ e.date|night_label }}</strong>{% if e.hours %} · dazu {{ e.hours|dauer }} am Tag{% endif %}
+{% elif e.follows_night %}{% if erster %}<strong>{{ e.date|date:"D j.n." }}</strong> · {% endif %}Morgen · {{ e.hours|dauer }}
+{% else %}<strong>{{ e.date|date:"D j.n." }}</strong> · {{ e.hours|dauer }}{% endif %}
+{% if e.visible_remark %}<br><span class="klein">{{ e.visible_remark }}</span>{% endif %}

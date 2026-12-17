@@ -67,12 +67,10 @@
 {% if archiv %}<h2>Archiv</h2><table>{% for a in archiv %}<tr><td>Version {{ a.version }}</td><td>{{ a.created_at|date:"d.m.Y H:i" }}</td>
 <td>{% for key, v in varianten.items %}<a href="{% url 'verwaltung:archiv' insured_person.id a.id key %}" target="_blank" rel="noopener">{{ v.0 }}</a> {% endfor %}</td></tr>{% endfor %}</table>{% endif %}
 
-<h2>Einsätze</h2>
-<table><tr><th>Datum</th><th class="zahl">Stunden</th><th>Nacht</th><th>Bemerkung</th><th></th></tr>
-{% for e in shifts %}<tr><td>{{ e.date|date:"D d.m.Y" }}</td><td class="zahl">{{ e.hours|zahl }}</td><td>{% if e.night_shift %}✓{% endif %}</td><td>{{ e.remark }}{% if e.follows_night %}{% if e.remark %}<br>{% endif %}<span class="klein">Morgen nach Nachtwache</span>{% endif %}</td>
-<td>{% if bearbeitbar %}<a href="{% url 'verwaltung:einsatz' insured_person.id employment.id e.id %}">bearbeiten</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="klein">Keine Einsätze.</td></tr>{% endfor %}
-</table>
-{% if bearbeitbar %}<p><a class="knopf hell" href="{% url 'verwaltung:einsatz_neu' insured_person.id employment.id m.year m.month %}">Einsatz für {{ employment.first_name }} erfassen</a></p>
+{% if bearbeitbar %}<h2>Einsätze korrigieren</h2>
+<div style="max-width:26rem">{% for e in shifts %}<div class="einsatz"{% if e.follows_night and not forloop.first %} style="padding-left:1rem"{% endif %}><a href="{% url 'verwaltung:einsatz' insured_person.id employment.id e.id %}">{% include "raster/_einsatz.html" with erster=forloop.first %}</a></div>
+{% empty %}<p class="klein">Noch keine Einsätze in diesem Monat.</p>{% endfor %}</div>
+<p><a class="knopf hell" href="{% url 'verwaltung:einsatz_neu' insured_person.id employment.id m.year m.month %}">Einsatz für {{ employment.first_name }} erfassen</a></p>
 {% else %}<p class="klein">Einsätze ändern: Monat zuerst wieder öffnen.</p>{% endif %}
 
 {% if protokoll %}<details class="karte"><summary><strong>Änderungsprotokoll</strong> ({{ protokoll|length }})</summary>

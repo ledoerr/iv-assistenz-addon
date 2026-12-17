@@ -38,10 +38,7 @@
 {% for e in shifts %}
 <div class="einsatz"{% if e.follows_night and not forloop.first %} style="padding-left:1rem"{% endif %}>
   {% if bearbeitbar %}<a href="{% url 'erfassung:bearbeiten' e.id %}">{% else %}<span style="flex:1">{% endif %}
-    {% if e.night_shift %}<strong>{{ e.date|night_label }}</strong>{% if e.hours %} · dazu {{ e.hours|dauer }} am Tag{% endif %}
-    {% elif e.follows_night %}{% if forloop.first %}<strong>{{ e.date|date:"D j.n." }}</strong> · {% endif %}Morgen · {{ e.hours|dauer }}
-    {% else %}<strong>{{ e.date|date:"D j.n." }}</strong> · {{ e.hours|dauer }}{% endif %}
-    {% if e.remark %}<br><span class="klein">{{ e.remark }}</span>{% endif %}
+    {% include "raster/_einsatz.html" with erster=forloop.first %}
   {% if bearbeitbar %}</a>{% else %}</span>{% endif %}
 </div>
 {% empty %}<p class="klein">Noch keine Einsätze in diesem Monat.</p>{% endfor %}

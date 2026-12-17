@@ -2,6 +2,10 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.35.1 (17.12.2026)
+
+- ERF-18, ERF-19: Die frühere automatische Bemerkung «Morgen nach Nachtwache» freigegebener Monate wird in Raster, Liste und Tabelle nicht mehr zusätzlich zum gekennzeichneten Morgen angezeigt (gespeichert bleibt sie). Raster: Wochentag und Tageszahl in festen Spalten, Zeilen über die ganze Breite; die Nacht auf den 1. erscheint nur noch im Vormonat, zu dem sie gehört, ihre Morgenstunden im neuen Monat. Verwaltung: Die Tabelle der Einsätze entfällt in gesperrten Monaten (das Raster zeigt alles); im offenen Monat steht zum Korrigieren dieselbe Liste wie bei der Assistenzperson
+
 ## 0.35 (17.12.2026)
 
 - ERF-19 neu und umgesetzt (App-Version 0.35.0): Erfassung im Raster mit den Nächten zwischen den Tagen, Liste als zweite Ansicht, Raster nur lesend für eingereichte und freigegebene Monate und für die Verwaltung. ERF-18 umgesetzt: Morgenstunden sind ihrer Nachtwache zugeordnet statt mit einer Bemerkung beschriftet. ERF-06: Einsätze eines Tages in zeitlicher Folge statt in der Reihenfolge der Erfassung
