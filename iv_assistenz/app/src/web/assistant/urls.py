@@ -11,6 +11,7 @@ urlpatterns = [
     path("<int:employment_id>/vorschlag/<int:year>/<int:month>/<int:day>/", views.planned_night,
          name="vorschlag"),
     path("dokumente/", views.documents, name="dokumente"),  # DOS-07
+    path("dokumente/alle.zip", views.documents_package, name="dokumente_zip"),  # DOS-10
     path("dokumente/<int:version_id>/", views.document, name="dokument"),
     path("einsatz/<int:pk>/", views.edit_shift, name="bearbeiten"),
     path("einsatz/<int:pk>/loeschen/", views.delete_shift, name="loeschen"),

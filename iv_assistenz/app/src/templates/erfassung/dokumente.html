@@ -3,6 +3,7 @@
 {% block inhalt %}
 <h1>Meine Abrechnungen</h1>
 <p class="klein">Lohnabrechnung und Rapport der freigegebenen Monate als PDF (jeweils die neueste Version).</p>
+{% if dokumente %}<p><a class="knopf hell" href="{% url 'erfassung:dokumente_zip' %}" target="_blank" rel="noopener">Alle herunterladen (ZIP)</a></p>{% endif %}
 {% regroup dokumente by year as jahre %}
 {% for j in jahre %}<h2>{{ j.grouper }}</h2>
 {% for d in j.list %}<div class="einsatz"><a href="{% url 'erfassung:dokument' d.version_id %}" target="_blank" rel="noopener"><strong>{{ d.month_label }}</strong>{% if d.version > 1 %} <span class="klein">(Version {{ d.version }})</span>{% endif %}<br><span class="klein">{{ d.tenant_name }} · freigegeben {{ d.created_at|date:"d.m.Y" }}</span></a><span>PDF ›</span></div>{% endfor %}

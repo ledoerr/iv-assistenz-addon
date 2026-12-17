@@ -51,8 +51,10 @@
 <form method="post" action="{% url 'verwaltung:freigeben' insured_person.id employment.id m.year m.month %}" style="display:inline">{% csrf_token %}
 {% if planung.to_adopt %}<label class="schalter"><input type="checkbox" name="adopt_planning" value="1" checked>
   {{ planung.to_adopt }} erfasste Nachtwache{{ planung.to_adopt|pluralize:"n" }} in die Planung übernehmen</label>{% endif %}
-<label class="schalter"><input type="checkbox" name="notify" value="1" checked>
-  {{ employment.first_name }} per E-Mail benachrichtigen (nur Hinweis mit Link, ohne Lohndaten)</label>
+{% if employment.placeholder_email %}<label class="schalter klein"><input type="checkbox" name="notify" value="1" disabled>
+  {{ employment.first_name }} per E-Mail benachrichtigen: nicht möglich ({% include "verwaltung/_platzhalter.html" %})</label>
+{% else %}<label class="schalter"><input type="checkbox" name="notify" value="1" checked>
+  {{ employment.first_name }} per E-Mail benachrichtigen (nur Hinweis mit Link, ohne Lohndaten)</label>{% endif %}
 <button {% if fehler %}disabled{% endif %}>Freigeben und archivieren</button></form>
 {% if m.status == "open" %}<span class="klein"> Noch nicht von der Assistenzperson eingereicht.</span>{% endif %}
 {% endif %}

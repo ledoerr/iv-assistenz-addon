@@ -23,6 +23,7 @@ from engines import rules
 from resource_access import account
 from resource_access.account import AccountEntry, OwnAccount
 from utilities import clock, notification, pdf_renderer, qr, tokens, totp
+from utilities.email_addresses import PLACEHOLDER_NOTICE, is_placeholder_email
 from utilities.errors import InvalidInput, NotFound, RuleViolation
 from utilities.security import Context
 
@@ -38,6 +39,9 @@ INVALID_CURRENT_PASSWORD = "Das bisherige Passwort stimmt nicht."
 EMAIL_SALT = "iv-assistenz-email-aendern"
 EMAIL_LINK_SECONDS = 24 * 60 * 60
 INVALID_EMAIL_LINK = "Der Bestätigungslink ist ungültig, abgelaufen oder schon verwendet."
+#: SEC-11: Adresse mit der Endung .invalid
+EMAIL_PLACEHOLDER = "An diese Adresse können keine E-Mails zugestellt werden."
+QR_PLACEHOLDER = "Für Sie ist noch keine E-Mail-Adresse hinterlegt. Bitte bei der Verwaltung melden."
 EMAIL_TAKEN = "Diese Adresse wird bereits für ein anderes Konto verwendet."
 #: Name in der Authenticator-App
 ISSUER = "IV-Assistenz"
@@ -63,10 +67,12 @@ class LoginQr:
 
 @dataclass(frozen=True)
 class LoginQrRequest:
-    """SEC-09: Seite hinter dem Code; `masked_email` None = Person oder Login inaktiv."""
+    """SEC-09: Seite hinter dem Code; `masked_email` None = Person oder Login inaktiv oder nur eine
+    Platzhalter-Adresse hinterlegt (`placeholder`, SEC-11)."""
 
     first_name: str
     masked_email: str | None
+    placeholder: bool = False
 
 
 def _new_key() -> str:
@@ -153,6 +159,8 @@ class AccessManager:
         login = account.get_assignment_login(self.context, assignment_id)
         if login is None:
             raise RuleViolation("Die Person hat keinen aktiven Login.")
+        if is_placeholder_email(login.email):
+            raise RuleViolation(f"{PLACEHOLDER_NOTICE}.")
         _send(login)
         return login.email
 
@@ -178,15 +186,20 @@ class AccessManager:
         found = account.find_login_qr(key)
         if found is None:
             return None
+        if found.login and is_placeholder_email(found.login.email):
+            return LoginQrRequest(found.first_name, None, placeholder=True)
         return LoginQrRequest(found.first_name, rules.mask_email(found.login.email) if found.login else None)
 
     @staticmethod
     def send_login_link_by_qr(key: str, browser_key: str | None = None) -> str:
         """Schickt den Login-Link an die Adresse der Person hinter dem Code; liefert die angedeutete Adresse.
-        Inaktive Person oder unbekannter Code → `NotFound`; innerhalb von 2 Minuten erneut → `RuleViolation`."""
+        Inaktive Person oder unbekannter Code → `NotFound`; innerhalb von 2 Minuten erneut oder nur eine
+        Platzhalter-Adresse (SEC-11) → `RuleViolation`."""
         found = account.find_login_qr(key)
         if found is None or found.login is None:
             raise NotFound
+        if is_placeholder_email(found.login.email):
+            raise RuleViolation(QR_PLACEHOLDER)
         now = clock.now()
         if not rules.can_send_login_qr_link(found.sent_at, now):
             raise RuleViolation(QR_RESEND)
@@ -237,6 +250,8 @@ class AccessManager:
         email = email.strip()
         if email.lower() == own.email.lower():
             raise InvalidInput({"email": ["Das ist bereits Ihre Adresse."]})
+        if is_placeholder_email(email):  # SEC-11: liesse sich nie bestätigen
+            raise InvalidInput({"email": [EMAIL_PLACEHOLDER]})
         if account.is_email_taken(email, own.user_id):
             raise InvalidInput({"email": [EMAIL_TAKEN]})
         token = tokens.sign({"u": own.user_id, "o": own.email, "n": email}, EMAIL_SALT)

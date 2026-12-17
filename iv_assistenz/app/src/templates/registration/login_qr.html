@@ -6,6 +6,10 @@
 {% if ungueltig %}
   <p class="fehler">Dieser QR-Code gilt nicht mehr. Bitte bei der Verwaltung einen neuen verlangen oder unten mit
     der E-Mail-Adresse anmelden.</p>
+{% elif page.placeholder %}
+  <p>Guten Tag {{ page.first_name }}</p>
+  <p class="fehler">Für Sie ist noch keine E-Mail-Adresse hinterlegt, deshalb können wir keinen Login-Link schicken.
+    Bitte bei der Verwaltung melden.</p>
 {% elif not page.masked_email %}
   <p class="fehler">Für {{ page.first_name }} ist kein aktives Login vorhanden. Bitte bei der Verwaltung melden.</p>
 {% else %}

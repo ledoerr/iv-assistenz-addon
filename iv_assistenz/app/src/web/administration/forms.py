@@ -55,8 +55,13 @@ def _text(label, max_length, required=True, **kwargs):
     return forms.CharField(label=label, max_length=max_length, required=required, **kwargs)
 
 
-def _email():
-    return forms.EmailField(label="E-Mail (für Login-Link)", max_length=254)
+#: SEC-11
+PLACEHOLDER_HINT = ("Noch nicht bekannt? Platzhalter mit der Endung .invalid eintragen, z. B. "
+                    "vorname.name@assistenz.invalid; die App verschickt nichts dorthin.")
+
+
+def _email(help_text: str = ""):
+    return forms.EmailField(label="E-Mail (für Login-Link)", max_length=254, help_text=help_text)
 
 
 def _date(label="Gültig ab", required=True, **kwargs):
@@ -338,7 +343,7 @@ KINDS = {
 class NewAssistantForm(forms.Form):
     """MAN-08/16: neue Assistenzperson mit Anstellung beim Mandanten (Doppelte meldet der Manager)."""
 
-    locals().update(_assistant_fields())
+    locals().update({**_assistant_fields(), "email": _email(PLACEHOLDER_HINT)})
     night_shifts = forms.BooleanField(label="Leistet Nachtwachen", required=False,
                                     help_text="Nur dann kann die Person Nachtwachen erfassen (ERF-14).")
 
@@ -351,7 +356,7 @@ class NewAssistantForm(forms.Form):
 class RelativeForm(forms.Form):
     first_name = _text("Vorname", 100)
     name = _text("Name", 100)
-    email = _email()
+    email = _email(PLACEHOLDER_HINT)
 
     def __init__(self, *args, assignment=None, **kwargs):
         if assignment is not None:

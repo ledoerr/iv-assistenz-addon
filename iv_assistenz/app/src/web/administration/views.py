@@ -125,8 +125,8 @@ def send_login_link(request, tenant, assignment_id):
         email = AccessManager(request.context).send_login_link_to_relative(assignment_id)
     except NotFound:
         raise Http404
-    except RuleViolation:
-        messages.error(request, f"{assignment.full_name} hat keinen aktiven Login.")
+    except RuleViolation as e:
+        messages.error(request, f"{assignment.full_name}: {e}")
     else:
         messages.success(request, f"Login-Link an {email} gesendet.")
     return redirect("verwaltung:personen", tenant.id)

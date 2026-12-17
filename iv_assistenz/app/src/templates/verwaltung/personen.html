@@ -6,11 +6,11 @@
 <table>
 <tr><th>Name</th><th>Beziehung</th><th>Recht</th><th>Login</th><th></th></tr>
 {% for z in assignments %}<tr>
-  <td><a href="{% url 'verwaltung:zuordnung' insured_person.id z.id %}">{{ z.full_name }}</a><br><span class="klein">{{ z.email }}</span></td>
+  <td><a href="{% url 'verwaltung:zuordnung' insured_person.id z.id %}">{{ z.full_name }}</a><br><span class="klein">{{ z.email }}</span>{% if z.placeholder_email %}<br>{% include "verwaltung/_platzhalter.html" %}{% endif %}</td>
   <td>{{ z.relationship_label }}</td>
   <td>{% if z.administration %}<strong>Verwaltung</strong>{% else %}Aufenthalte erfassen{% endif %}</td>
   <td>{% if z.active %}aktiv{% if z.last_login %}<br><span class="klein">zuletzt {{ z.last_login|date:"d.m.Y" }}</span>{% endif %}{% else %}<span class="klein">gesperrt</span>{% endif %}</td>
-  <td>{% if z.active %}<form method="post" action="{% url 'verwaltung:login_link' insured_person.id z.id %}">{% csrf_token %}<button class="hell">Login-Link senden</button></form>{% endif %}</td>
+  <td>{% if z.active and not z.placeholder_email %}<form method="post" action="{% url 'verwaltung:login_link' insured_person.id z.id %}">{% csrf_token %}<button class="hell">Login-Link senden</button></form>{% endif %}</td>
 </tr>{% endfor %}
 </table>
 {% else %}<p>Noch keine Angehörigen zugeordnet.</p>{% endif %}

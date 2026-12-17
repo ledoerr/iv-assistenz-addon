@@ -18,6 +18,7 @@ from utilities import clock
 from utilities.errors import NotFound, RuleViolation
 from utilities.periods import get_adjacent_months, get_month_bounds, format_month_label
 from web.common.forms import ShiftForm
+from web.common.responses import download
 
 from .forms import ConfirmPlannedNightForm, GridEntryForm, SubmitForm
 
@@ -306,6 +307,17 @@ def documents(request):
     """DOS-07: eigene Lohnabrechnungen und Rapporte (freigegebene Monate, neueste Version)."""
     manager = PayrollManager(AccessManager.get_context(request.user))
     return render(request, "erfassung/dokumente.html", {"dokumente": manager.list_own_documents()})
+
+
+@login_required
+def documents_package(request):
+    """DOS-10: alle eigenen Abrechnungen als ZIP."""
+    try:
+        package = PayrollManager(AccessManager.get_context(request.user)).create_own_documents_package()
+    except RuleViolation as e:
+        messages.error(request, str(e))
+        return redirect("erfassung:dokumente")
+    return download(package)
 
 
 @login_required

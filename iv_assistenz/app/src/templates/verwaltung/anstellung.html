@@ -3,6 +3,7 @@
 {% block seite %}
 <p><a href="{% url 'verwaltung:assistenz' insured_person.id %}">‹ Assistenz</a></p>
 <h1>{{ a.full_name }} {% if not a.active or not a.assistant_active %}<span class="status">inaktiv</span>{% endif %}</h1>
+{% if a.placeholder_email %}<p>{% include "verwaltung/_platzhalter.html" %} <span class="klein">Adresse unter «Personendaten» eintragen, sobald sie bekannt ist.</span></p>{% endif %}
 {% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'wage_rate' as vertrag_neu %}
 <p class="aktionen">
   <a class="knopf hell" href="{% url 'verwaltung:bearbeiten_a' insured_person.id a.id 'employment' %}">Anstellung (Nachtwache, aktiv)</a>

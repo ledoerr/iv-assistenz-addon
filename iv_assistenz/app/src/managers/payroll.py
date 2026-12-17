@@ -5,6 +5,8 @@ Liest über MasterDataAccess, ShiftAccess und ArchiveAccess, rechnet mit Payroll
 Der Snapshot (DOS-06) behält Schlüssel und Format der Version 1.
 """
 
+import io
+import zipfile
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -77,6 +79,15 @@ class Document:
     draft: bool
 
 
+@dataclass(frozen=True)
+class OwnDocumentsPackage:
+    """DOS-10: ZIP mit allen eigenen Abrechnungen der Assistenzperson."""
+
+    content: bytes
+    file_name: str
+    content_type: str = "application/zip"
+
+
 class PayrollManager:
     def __init__(self, context: Context):
         self.context = context
@@ -118,6 +129,21 @@ class PayrollManager:
         _, content, snapshot = self._archive.open_own_document(version_id)
         return Document(content, dossier.build_file_name(snapshot, "assistant"), False)
 
+    def create_own_documents_package(self) -> OwnDocumentsPackage:
+        """DOS-10: alle eigenen Abrechnungen (wie `list_own_documents`), unverändert in einem ZIP."""
+        documents = self._archive.open_own_documents()
+        if not documents:
+            raise RuleViolation("Noch keine freigegebenen Abrechnungen.")
+        buffer, used = io.BytesIO(), set()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            for document, content, snapshot in documents:
+                name = dossier.build_file_name(snapshot, "assistant")
+                if name in used:  # gleichnamige Mandanten oder zweite Anstellung beim selben Mandanten
+                    name = name.removesuffix(".pdf") + f"_{document.version_id}.pdf"
+                used.add(name)
+                archive.writestr(name, content)
+        return OwnDocumentsPackage(buffer.getvalue(), f"{clock.today():%Y-%m-%d}_meine-abrechnungen.zip")
+
     def show_month(self, employment_id: int, year: int, month: int) -> MonthStatement:
         m = self._shifts.get_month(employment_id, year, month)
         try:
@@ -149,7 +175,7 @@ class PayrollManager:
     def _notify_assistant(self, employment_id: int, year: int, month: int) -> None:
         """DOS-08: nur ein Hinweis; Lohndaten gehen nicht per E-Mail (Entscheid 14.12.2026)."""
         employment = self._master.get_employment(employment_id)
-        if not employment.email or employment.user_id is None:
+        if not employment.email or employment.placeholder_email or employment.user_id is None:  # SEC-11
             return
         link = settings.BASIS_URL.rstrip("/") + reverse("erfassung:dokumente")
         notification.send_message(

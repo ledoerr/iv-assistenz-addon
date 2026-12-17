@@ -77,6 +77,12 @@ class ApprovedStatement:
     version_id: int = 0
 
 
+def _own_document(a: db_payroll.PayrollStatement) -> OwnDocument:
+    m = a.month
+    return OwnDocument(a.pk, m.employment_id, str(m.employment.insured_person), m.year, m.month, a.version,
+                       a.created_at)
+
+
 class ArchiveAccess:
     def __init__(self, context: Context):
         self.context = context
@@ -162,8 +168,7 @@ class ArchiveAccess:
         return result
 
     def list_own_documents(self) -> list[OwnDocument]:
-        return [OwnDocument(a.pk, a.month.employment_id, str(a.month.employment.insured_person), a.month.year,
-                            a.month.month, a.version, a.created_at) for a in self._own_latest()]
+        return [_own_document(a) for a in self._own_latest()]
 
     def open_own_document(self, version_id: int) -> tuple[OwnDocument, bytes, dict]:
         """DOS-07: PDF «Assistenzperson» (Rapport und Lohnabrechnung) der eigenen, neuesten Version; sonst `NotFound`."""
@@ -173,6 +178,14 @@ class ArchiveAccess:
                 with a.pdf_assistant.open("rb") as f:
                     return doc, f.read(), a.snapshot
         raise NotFound
+
+    def open_own_documents(self) -> list[tuple[OwnDocument, bytes, dict]]:
+        """DOS-10: alle eigenen Dokumente wie `list_own_documents`, mit PDF «Assistenzperson» und Snapshot."""
+        result = []
+        for a in self._own_latest():
+            with a.pdf_assistant.open("rb") as f:
+                result.append((_own_document(a), f.read(), a.snapshot))
+        return result
 
     def open_document(self, version_id: int, variant: str) -> bytes:
         """PDF einer archivierten Version (DOS-06); fremde Versionen gibt es nicht (MAN-14)."""

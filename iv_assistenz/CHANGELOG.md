@@ -2,6 +2,10 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.36 (17.12.2026)
+
+- DOS-10, SEC-11 umgesetzt (App-Version 0.36.0): Unter «Meine Abrechnungen» lädt ein Knopf alle angezeigten PDFs als ZIP herunter. Adressen mit der Endung `.invalid` gelten als Platzhalter und erhalten nie E-Mails; Vermerk bei der Anstellung und unter «Personen», Kästchen der Hinweis-Mail ausgegraut, Hinweis statt Knopf beim Login-QR; als eigene neue Adresse unter «Mein Konto» abgelehnt
+
 ## 0.35.1 (17.12.2026)
 
 - ERF-18, ERF-19: Die frühere automatische Bemerkung «Morgen nach Nachtwache» freigegebener Monate wird in Raster, Liste und Tabelle nicht mehr zusätzlich zum gekennzeichneten Morgen angezeigt (gespeichert bleibt sie). Raster: Wochentag und Tageszahl in festen Spalten, Zeilen über die ganze Breite; die Nacht auf den 1. erscheint nur noch im Vormonat, zu dem sie gehört, ihre Morgenstunden im neuen Monat. Verwaltung: Die Tabelle der Einsätze entfällt in gesperrten Monaten (das Raster zeigt alles); im offenen Monat steht zum Korrigieren dieselbe Liste wie bei der Assistenzperson

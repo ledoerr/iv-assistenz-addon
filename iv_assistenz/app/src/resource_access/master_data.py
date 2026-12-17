@@ -18,6 +18,7 @@ from django.forms.models import model_to_dict
 from storage.time_recording import models as db_recording
 from storage.helplessness_allowance import models as db_ha
 from storage.master_data import models as db_master
+from utilities.email_addresses import is_placeholder_email
 from utilities.errors import InvalidInput, NotFound, RuleViolation
 from utilities.periods import get_month_bounds
 from utilities.security import Context
@@ -89,6 +90,11 @@ class Employment:
     @property
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}"
+
+    @property
+    def placeholder_email(self) -> bool:
+        """SEC-11: Adresse noch nicht bekannt; die App verschickt nichts dorthin."""
+        return is_placeholder_email(self.email)
 
 
 @dataclass(frozen=True)
@@ -277,6 +283,11 @@ class AssignmentRecord:
     @property
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}"
+
+    @property
+    def placeholder_email(self) -> bool:
+        """SEC-11: Adresse noch nicht bekannt; die App verschickt nichts dorthin."""
+        return is_placeholder_email(self.email)
 
 
 @dataclass(frozen=True)

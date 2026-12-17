@@ -5,6 +5,8 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 
+from utilities.email_addresses import is_placeholder_email
+
 logger = logging.getLogger(__name__)
 
 #: SEC-01: Ereignisse am zweiten Faktor, über die der Inhaber des Kontos informiert wird
@@ -20,6 +22,9 @@ _SECOND_FACTOR_TEXTS = {
 
 
 def send_message(recipient: str, subject: str, body: str) -> None:
+    """Einziger Weg für E-Mails der App; an Platzhalter-Adressen geht nie etwas (SEC-11)."""
+    if is_placeholder_email(recipient):
+        return
     send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient])
 
 

@@ -1,7 +1,7 @@
 # NFA-01: Home-Assistant-Add-on, von Home Assistant auf dem Raspberry Pi gebaut (Repository iv-assistenz-addon, ohne Image).
 # Version = pyproject.toml, tools/addon_bauen.sh setzt sie beim Zusammenstellen ein.
 name: IV-Assistenz
-version: "0.35.1"
+version: "0.36.0"
 slug: iv_assistenz
 description: Einsätze, Lohn- und IV-Abrechnung der Assistenz, Hilflosenentschädigung
 url: https://github.com/ledoerr/iv-assistenz
