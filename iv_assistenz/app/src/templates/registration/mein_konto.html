@@ -23,6 +23,13 @@
   </form>
 </div>
 {% endif %}
+{% if abos %}
+<div class="karte" id="kalender">
+  <h2 style="margin-top:0">Kalender-Abo</h2>
+  <p class="klein">Ihre Nachtwachen (geplant und erfasst) mit Zeit und Ort im eigenen Kalender.</p>
+  {% url 'konto:kalender' as aktion %}{% include "kalender/_abos.html" %}
+</div>
+{% endif %}
 {% if form %}
 <div class="karte">
   <h2 style="margin-top:0">E-Mail-Adresse ändern</h2>

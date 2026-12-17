@@ -2,6 +2,14 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.34 (17.12.2026)
+
+- PLA-15 bis PLA-17 umgesetzt (App-Version 0.34.0): Kalender-Abos unter «Mein Konto» (Assistenzperson) und in den Einstellungen des Mandanten (Orte, Nachtwachen; Angehörige sehen sie in der HE), Nachtwachen-Zeit beim Mandanten (leer = 22:00–06:00) und bei der Anstellung, Adresse beim Ort und «zu Hause», Datenschutz «voll/neutral»
+
+## 0.33.1 (17.12.2026)
+
+- PLA-15 bis PLA-17 neu (offen, Entscheide 17.12.2026): Kalender-Abos (ICS) für Assistenzpersonen (zu wem, mit Zeitraum und Ort) und für den Mandanten (Orte pro Nacht ohne «zu Hause»; Nachtwachen: wer kommt)
+
 ## 0.33 (16.12.2026)
 
 - SEC-03 gehärtet (App-Version 0.33.0, Wunsch 16.12.2026): Port 8000 des Add-ons standardmässig zu, Gunicorn nur auf 127.0.0.1 (ausser `home_network_hosts` oder ohne Tailscale), HSTS über HTTPS. Wer die App bisher per `http://<IP>:8000` öffnete, trägt den Port und die Adresse wieder ein

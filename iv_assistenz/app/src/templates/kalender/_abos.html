@@ -1,0 +1,23 @@
+{% comment %}PLA-15 bis PLA-17: Kalender-Abos. Erwartet `abos` (describe_feed) und `aktion` (POST-Adresse, leer = nur lesen).{% endcomment %}
+{% for a in abos %}{% with v=a.view %}
+<div class="kalender-abo" id="abo-{{ v.kind }}">
+<h3 style="margin-bottom:.3rem">{{ v.title }}</h3>
+{% if v.enabled %}
+  <p><input type="text" readonly value="{{ a.url }}" onclick="this.select()" aria-label="Adresse des Abos {{ v.title }}"></p>
+  <p class="aktionen"><a class="knopf hell" href="{{ a.webcal }}">Im Kalender abonnieren</a>
+    <a class="knopf hell" href="{{ a.google }}" target="_blank" rel="noopener">Google Kalender</a></p>
+  {% if aktion %}<form method="post" action="{{ aktion }}">{% csrf_token %}<input type="hidden" name="kind" value="{{ v.kind }}">
+    <label for="vergangenheit-{{ v.kind }}">Vergangenheit</label>
+    <select name="past_months" id="vergangenheit-{{ v.kind }}">{% for m in monate %}<option value="{{ m }}"{% if m == v.past_months %} selected{% endif %}>{% if m == 0 %}nur ab diesem Monat{% else %}{{ m }} Monat{{ m|pluralize:"e" }} zurück{% endif %}</option>{% endfor %}</select>
+    <button class="hell" name="action" value="past">Speichern</button>
+    <button class="hell" name="action" value="renew">Neue Adresse</button>
+    <button class="hell" name="action" value="off">Ausschalten</button></form>{% endif %}
+{% elif aktion %}
+  <form method="post" action="{{ aktion }}">{% csrf_token %}<input type="hidden" name="kind" value="{{ v.kind }}">
+    <button class="hell" name="action" value="renew">Einschalten</button></form>
+{% else %}<p class="klein">Ausgeschaltet; die Verwaltung schaltet es in den Einstellungen ein.</p>{% endif %}
+</div>
+{% endwith %}{% endfor %}
+<p class="klein">Die Adresse einmal im Kalender eintragen (Google: «Andere Kalender» › «Per URL»; Apple und Outlook:
+«Kalender abonnieren»). Der Kalender holt Änderungen selbst ab, Google teils erst nach einigen Stunden; es gibt keine
+Meldungen. Wer die Adresse kennt, sieht die Termine: nur weitergeben, wem sie gehören, sonst «Neue Adresse».</p>

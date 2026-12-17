@@ -1,6 +1,6 @@
 """Stammdaten (STA-*, MAN-*): Mandant (betreute Person), Arbeitgeber, Personen, Anstellungen, Ansätze, Angehörige."""
 
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 
 from django.conf import settings
@@ -55,6 +55,19 @@ class InsuredPerson(models.Model):
     active = models.BooleanField("aktiv", default=True)
     #: SEC-09: geheimer Schlüssel der QR-Anzeige (z. B. Home Assistant); leer = ausgeschaltet
     qr_display_key = models.CharField("Schlüssel QR-Anzeige", max_length=32, null=True, blank=True, unique=True)
+    #: PLA-17: Kalender-Abos
+    night_shift_start = models.TimeField("Nachtwache von", default=time(22, 0), blank=True,
+                                         help_text="Beginn der Nachtwache in den Kalender-Abos; leer = 22:00.")
+    night_shift_end = models.TimeField("Nachtwache bis", default=time(6, 0), blank=True,
+                                       help_text="Ende am Folgemorgen; leer = 06:00.")
+    home_address = models.CharField("Adresse zu Hause", max_length=200, blank=True,
+                                    help_text="Erscheint als Ort der Nachtwachen zu Hause in den Kalender-Abos.")
+    calendar_privacy = models.CharField(
+        "Orte in Kalender-Abos", max_length=10, choices=[("full", "voll (Name und Adresse)"),
+                                                         ("neutral", "neutral (Spital und Institution als «auswärts»)")],
+        default="full", blank=True,
+        help_text="Die Abos liegen bei Google, Apple oder Microsoft; «neutral» zeigt Orte mit Gesundheitsbezug nicht; "
+                  "leer = voll.")
 
     class Meta:
         verbose_name = "Betreute Person (Mandant)"
@@ -63,6 +76,14 @@ class InsuredPerson(models.Model):
 
     def __str__(self):
         return f"{self.first_name} {self.name}"
+
+    def clean(self):
+        # PLA-17: leer gespeicherte Nachtwachen-Zeit = Vorgabe 22:00–06:00
+        if self.night_shift_start is None:  # nicht «or»: 00:00 ist eine gültige Zeit
+            self.night_shift_start = time(22, 0)
+        if self.night_shift_end is None:
+            self.night_shift_end = time(6, 0)
+        self.calendar_privacy = self.calendar_privacy or "full"
 
 
 class Employer(models.Model):
@@ -144,6 +165,15 @@ class Employment(models.Model):
         help_text="Nur wenn gesetzt, kann die Person für diesen Mandanten Nachtwachen erfassen (ERF-14).")
     abbreviation = abbreviation_field("Zwei Buchstaben für die Assistenzperson in Planung und Übersicht, eindeutig beim Mandanten; leer = Vorschlag der App.")
     active = models.BooleanField("aktiv", default=True)
+    #: PLA-17: abweichende Nachtwachen-Zeit dieser Anstellung; leer = Zeit des Mandanten
+    night_shift_start = models.TimeField("Nachtwache von", null=True, blank=True,
+                                         help_text="Nur falls abweichend vom Mandanten.")
+    night_shift_end = models.TimeField("Nachtwache bis", null=True, blank=True,
+                                       help_text="Nur falls abweichend vom Mandanten.")
+
+    def clean(self):
+        if (self.night_shift_start is None) != (self.night_shift_end is None):
+            raise ValidationError({"night_shift_end": "Beginn und Ende der Nachtwache zusammen angeben oder beide leer lassen."})
 
     class Meta:
         verbose_name = "Anstellung"

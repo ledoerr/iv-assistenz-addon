@@ -45,6 +45,12 @@ ADMINISTRATION_HELP = ("Darf diesen Mandanten vollständig verwalten (Stammdaten
 
 # --- Feldbausteine ------------------------------------------------------------------------------------
 
+def _time(label, required=True, **kwargs):
+    """PLA-17: Uhrzeit (Nachtwache von/bis)."""
+    return forms.TimeField(label=label, required=required, widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                           **kwargs)
+
+
 def _text(label, max_length, required=True, **kwargs):
     return forms.CharField(label=label, max_length=max_length, required=required, **kwargs)
 
@@ -71,10 +77,10 @@ def _share(label, initial):
     return forms.DecimalField(label=label, max_digits=5, decimal_places=2, initial=Decimal(initial))
 
 
-def _choice(label, choices, initial=None, coerce=str, help_text=""):
+def _choice(label, choices, initial=None, coerce=str, help_text="", required=True):
     blank = BLANK if initial is None else []
     return forms.TypedChoiceField(label=label, choices=blank + choices, coerce=coerce, empty_value="",
-                                  initial=initial, help_text=help_text)
+                                  initial=initial, help_text=help_text, required=required)
 
 
 def _flag(label, initial=True, **kwargs):
@@ -128,6 +134,16 @@ class TenantForm(forms.Form):
                            help_text="Einsätze vor diesem Datum können nicht in der App erfasst werden, z. B. beim Start "
                                      "mit der App. Leer = keine Einschränkung.")
     active = _active()
+    night_shift_start = _time("Nachtwache von", required=False,
+                              help_text="Beginn der Nachtwache in den Kalender-Abos; leer = 22:00.")
+    night_shift_end = _time("Nachtwache bis", required=False, help_text="Ende am Folgemorgen; leer = 06:00.")
+    home_address = _text("Adresse zu Hause", 200, required=False,
+                         help_text="Erscheint als Ort der Nachtwachen zu Hause in den Kalender-Abos.")
+    calendar_privacy = _choice("Orte in Kalender-Abos", [("full", "voll (Name und Adresse)"),
+                                                         ("neutral", "neutral (Spital und Institution als «auswärts»)")],
+                               required=False,  # leer = voll, wie im Modell (blank)
+                               help_text="Die Abos liegen bei Google, Apple oder Microsoft; «neutral» zeigt Orte mit "
+                                         "Gesundheitsbezug nicht; leer = voll.")
 
 
 class EmployerForm(forms.Form):
@@ -168,6 +184,8 @@ class LocationForm(forms.Form):
                        help_text="Bestimmt die Spalte im Kontrollblatt (1a, 1b, –, 1c, 1/4d) und die Vergütung. Spital nur mit Bestätigung vergütet.")
     abbreviation = _text("Kürzel", 2, required=False,
                          help_text="Zwei Buchstaben für Planung und Übersicht, eindeutig unter den Orten des Mandanten; leer = Vorschlag der App.")
+    address = _text("Adresse", 200, required=False,
+                    help_text="Erscheint in den Kalender-Abos (PLA-17); die Adresse «zu Hause» steht beim Mandanten.")
     active = _active()
 
 
@@ -187,6 +205,8 @@ class EmploymentForm(forms.Form):
     abbreviation = _text("Kürzel", 2, required=False,
                          help_text="Zwei Buchstaben für die Assistenzperson in Planung und Übersicht, eindeutig beim Mandanten; leer = Vorschlag der App.")
     active = _active()
+    night_shift_start = _time("Nachtwache von", required=False, help_text="Nur falls abweichend vom Mandanten.")
+    night_shift_end = _time("Nachtwache bis", required=False, help_text="Nur falls abweichend vom Mandanten.")
 
 
 def _assistant_fields():
@@ -270,6 +290,8 @@ KINDS = {
         "Betreute Person", TenantForm, level="insured_person", back_to="einstellungen",
         groups=[("", ["first_name", "name", "abbreviation", "active"]),
                 ("Erfassung der Einsätze (ERF-17)", ["recording_from"]),
+                ("Kalender-Abos (PLA-17)", ["night_shift_start", "night_shift_end", "home_address",
+                                            "calendar_privacy"]),
                 ("Hilflosenentschädigung (HE-01)", ["legal_representative", "iban", "decision_number",
                                                     "helplessness_allowance_from", "helplessness_allowance_until",
                                                     "helplessness_allowance_recording_from"])]),

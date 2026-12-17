@@ -14,10 +14,12 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from managers.access import AccessManager
+from managers.calendar_feed import TENANT_KINDS, CalendarFeedManager
 from managers.helplessness_allowance import HelplessnessAllowanceManager
 from utilities import clock
 from utilities.errors import InvalidInput, NotFound, RuleViolation
 from utilities.periods import MONTH_NAMES, get_current_quarter
+from web.common.calendar import describe_feed
 from web.common.forms import MonthNightsForm, PatternForm, StayForm
 from web.common.security import safe_next
 
@@ -80,6 +82,8 @@ def quarter(request, insured_person_id, year, quarter):
         "stays": view.stays, "form": form, "gesperrt": view.locked, "vor_erfassung": view.before_recording,
         "vor": view.previous, "nach": view.next, "administration": view.administration,
         "monate": [(m, MONTH_NAMES[m - 1]) for m in range(first_month, first_month + 3)],
+        "abos": [describe_feed(v) for v in CalendarFeedManager(manager.context).show_feeds(TENANT_KINDS)
+                 if v.enabled],  # PLA-16: nur lesen, die Verwaltung schaltet sie in den Einstellungen
     })
 
 

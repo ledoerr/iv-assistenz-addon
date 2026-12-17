@@ -10,10 +10,12 @@ from django.views.decorators.http import require_POST
 from django import forms
 
 from managers.access import AccessManager
+from managers.calendar_feed import MAX_PAST_MONTHS, TENANT_KINDS, CalendarFeedManager
 from managers.planning import PlanningManager
 from managers.tenant import TenantManager
 from utilities import clock
 from utilities.errors import InvalidInput, NotFound, RuleViolation
+from web.common.calendar import change_calendar_feed, describe_feed
 from web.common.responses import download
 from web.common.security import administration_required, tenant_administration
 
@@ -153,6 +155,22 @@ def qr_display(request, tenant):
 
 
 @tenant_administration
+@require_POST
+def calendar_feed(request, tenant):
+    """PLA-16: Kalender-Abos des Mandanten (Orte, Nachtwachen) einschalten, erneuern, ausschalten, Vergangenheit."""
+    kind = request.POST.get("kind", "")
+    if kind not in TENANT_KINDS:
+        raise Http404
+    try:
+        messages.success(request, change_calendar_feed(CalendarFeedManager(request.context), kind, request.POST))
+    except NotFound:
+        raise Http404
+    except RuleViolation as e:
+        messages.error(request, str(e))
+    return redirect(reverse("verwaltung:einstellungen", args=[tenant.id]) + f"#abo-{kind}")
+
+
+@tenant_administration
 def data_export(request, tenant):
     """AUS-05: alle Daten des Mandanten als ZIP."""
     return download(TenantManager(request.context).create_data_export())
@@ -168,6 +186,8 @@ def _render_settings(request, tenant, holiday_form=None):
         "alle_saetze": view.contribution_rate_versions, "disability_insurance": view.di_rates,
         "freischaltungen_protokoll": AccessManager(request.context).list_elevation_log(),
         "qr_anzeige": AccessManager(request.context).show_qr_display_settings(),
+        "abos": [describe_feed(v) for v in CalendarFeedManager(request.context).show_feeds(TENANT_KINDS)],
+        "monate": range(MAX_PAST_MONTHS + 1),
         "ferien": holidays, "ferien_form": holiday_form or HolidayCalendarForm(initial={"url": url})})
 
 

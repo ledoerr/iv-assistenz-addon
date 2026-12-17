@@ -6,16 +6,19 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.http import require_POST
 
+from managers.calendar_feed import ASSISTANT, MAX_PAST_MONTHS, CalendarFeedManager
 from managers.access import START_ADMINISTRATION, START_ASSISTANT, START_RELATIVE, AccessManager, PendingLogin
 from utilities import clock
 from utilities.errors import NotFound, RuleViolation
 from utilities.security import Context
+from web.common.calendar import build_event_link, change_calendar_feed, describe_feed
 from web.common.forms import apply_errors
 from web.common.security import safe_next
 
@@ -59,7 +62,38 @@ def my_account(request):
                                    "Bis zur Bestätigung gilt die bisherige Adresse.")
             return redirect("konto:mein")
     login_qr = manager.show_login_qr() if own.assistant else None  # SEC-09
-    return render(request, "registration/mein_konto.html", {"konto": own, "form": form, "login_qr": login_qr})
+    abos = ([describe_feed(v) for v in CalendarFeedManager(manager.context).show_feeds((ASSISTANT,))]
+            if own.assistant else [])  # PLA-15
+    return render(request, "registration/mein_konto.html", {
+        "konto": own, "form": form, "login_qr": login_qr, "abos": abos, "monate": range(MAX_PAST_MONTHS + 1)})
+
+
+@login_required
+@require_POST
+def own_calendar_feed(request):
+    """PLA-15: eigenes Kalender-Abo einschalten, erneuern, ausschalten oder die Vergangenheit einstellen."""
+    manager = CalendarFeedManager(AccessManager.get_context(request.user))
+    try:
+        message = change_calendar_feed(manager, ASSISTANT, request.POST)
+    except NotFound:
+        raise Http404
+    except RuleViolation as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, message)
+    return redirect(reverse("konto:mein") + "#abo-assistant")
+
+
+def calendar_feed(request, key):
+    """PLA-15 bis PLA-17: Kalender-Abo ohne Anmeldung über die geheime Adresse (Google, Apple, Outlook)."""
+    document = CalendarFeedManager.build_feed(key, build_event_link)
+    if document is None:
+        raise Http404
+    response = HttpResponse(document.content, content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'inline; filename="{document.file_name}"'
+    response["Cache-Control"] = "private, max-age=900"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @login_required

@@ -41,6 +41,7 @@ urlpatterns = [
     path(M + "einstellungen/ferien/", views.holiday_calendar, name="ferienkalender"),
     path(M + "einstellungen/datenexport.zip", views.data_export, name="datenexport"),
     path(M + "einstellungen/qr-anzeige/", views.qr_display, name="qr_anzeige"),  # SEC-09
+    path(M + "einstellungen/kalender/", views.calendar_feed, name="kalender"),  # PLA-16
     # MAN-16: eigene Formulare für die Stammdaten
     path(M + "daten/<str:kind>/", master_data.edit, name="bearbeiten"),
     path(M + "daten/<str:kind>/<int:pk>/", master_data.edit, name="bearbeiten"),

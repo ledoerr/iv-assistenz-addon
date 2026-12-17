@@ -79,6 +79,12 @@ aspect_ratio: 100%</pre></details>
 <form method="post" action="{% url 'verwaltung:qr_anzeige' insured_person.id %}">{% csrf_token %}
   <button class="hell" name="action" value="renew">Einschalten</button></form>
 {% endif %}</div>
+<div class="karte" id="kalender"><h2 style="margin-top:0">Kalender-Abos</h2>
+<p class="klein">Für die betreute Person, Angehörige und die Verwaltung: wo die betreute Person jede Nacht ist
+(ohne «zu Hause») und wer Nachtwache hat, mit Zeit und Ort. Angehörige sehen die Adressen in der HE. Nachtwachen-Zeit,
+Adresse zu Hause und Datenschutz unter «Betreute Person» › Bearbeiten; die Abos der Assistenzpersonen stehen unter
+deren «Mein Konto».</p>
+{% url 'verwaltung:kalender' insured_person.id as aktion %}{% include "kalender/_abos.html" %}</div>
 <div class="karte" id="datenexport"><h2 style="margin-top:0">Datenexport</h2>
 <p class="klein">Alle Daten dieses Mandanten als ZIP: Stammdaten, Ansätze, Einsätze, Abrechnungen, HE und Planung
 als CSV-Tabellen (öffnen in Excel) und als JSON, dazu alle archivierten PDFs. Die Datei <em>LIESMICH.txt</em> im ZIP

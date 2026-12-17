@@ -64,6 +64,8 @@ class Location(models.Model):
                                    help_text="Gilt für alle Nächte ohne Eintrag (genau ein Ort, normalerweise «Zu Hause»).")
     abbreviation = abbreviation_field("Zwei Buchstaben für Planung und Übersicht, eindeutig unter den Orten des Mandanten; leer = Vorschlag der App.")
     active = models.BooleanField("aktiv", default=True)
+    address = models.CharField("Adresse", max_length=200, blank=True,
+                               help_text="Erscheint in den Kalender-Abos (PLA-17); die Adresse «zu Hause» steht beim Mandanten.")
 
     class Meta:
         verbose_name = "Aufenthaltsort"

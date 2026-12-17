@@ -13,6 +13,7 @@ account_patterns = [
     path("mein/", views.my_account, name="mein"),  # SEC-08
     path("email/<str:token>/", views.confirm_email, name="email"),
     path("qr-neu/", views.renew_own_login_qr, name="qr_neu"),  # SEC-09
+    path("kalender/", views.own_calendar_feed, name="kalender"),  # PLA-15
 ]
 
 urlpatterns = [
@@ -20,5 +21,6 @@ urlpatterns = [
     path("login/", views.request_login_link, name="login"),
     path("login/qr/<str:key>/", views.login_qr, name="login_qr"),  # SEC-09
     path("qr-anzeige/<str:key>/", views.qr_display, name="qr_anzeige"),  # SEC-09, z. B. Home Assistant
+    path("kalender/<str:key>.ics", views.calendar_feed, name="kalender_abo"),  # PLA-15 bis PLA-17
     path("konto/", include((account_patterns, "konto"))),
 ]

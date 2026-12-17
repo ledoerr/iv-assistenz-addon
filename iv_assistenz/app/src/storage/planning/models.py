@@ -2,9 +2,10 @@
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
 
-from storage.master_data.models import Employment, InsuredPerson
+from storage.master_data.models import Assistant, Employment, InsuredPerson
 
 
 class PlannedNightShift(models.Model):
@@ -79,3 +80,39 @@ class SchoolHoliday(models.Model):
 
     def __str__(self):
         return f"{self.name} {self.first_day:%d.%m.%Y}–{self.last_day:%d.%m.%Y}"
+
+
+class CalendarFeed(models.Model):
+    """PLA-15, PLA-16: Kalender-Abo (ICS) mit geheimem Schlüssel; ohne Datensatz ausgeschaltet.
+
+    Art «assistant» gehört einer Assistenzperson (alle Anstellungen), «locations» und «night_shifts» einem Mandanten.
+    """
+
+    ASSISTANT, LOCATIONS, NIGHT_SHIFTS = "assistant", "locations", "night_shifts"
+    KINDS = [(ASSISTANT, "Nachtwachen der Assistenzperson"), (LOCATIONS, "Orte der betreuten Person"),
+             (NIGHT_SHIFTS, "Nachtwachen beim Mandanten")]
+
+    kind = models.CharField("Art", max_length=20, choices=KINDS)
+    key = models.CharField("Schlüssel", max_length=32, unique=True)
+    assistant = models.ForeignKey(Assistant, null=True, blank=True, on_delete=models.CASCADE,
+                                  related_name="calendar_feeds", verbose_name="Assistenzperson")
+    insured_person = models.ForeignKey(InsuredPerson, null=True, blank=True, on_delete=models.CASCADE,
+                                       related_name="calendar_feeds", verbose_name="Betreute Person")
+    past_months = models.PositiveSmallIntegerField(
+        "Vergangenheit (Monate)", default=3, validators=[MaxValueValidator(24)],
+        help_text="So viele Monate zurück erscheinen Termine; die Zukunft immer vollständig.")
+    created_at = models.DateTimeField("erstellt am", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Kalender-Abo"
+        verbose_name_plural = "Kalender-Abos"
+        constraints = [
+            models.UniqueConstraint(fields=["assistant", "kind"], condition=models.Q(assistant__isnull=False),
+                                    name="unique_assistant_feed"),
+            models.UniqueConstraint(fields=["insured_person", "kind"], condition=models.Q(insured_person__isnull=False),
+                                    name="unique_tenant_feed"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} ({self.assistant or self.insured_person})"
+

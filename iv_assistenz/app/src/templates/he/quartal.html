@@ -41,4 +41,6 @@
   {% if not gesperrt %}</a>{% else %}</span>{% endif %}
 </div>
 {% empty %}<p class="klein">Keine Abwesenheiten in diesem Quartal: alle Nächte zu Hause.</p>{% endfor %}
+{% if abos %}<details class="karte" id="kalender"><summary><strong>Kalender-Abos</strong></summary>
+{% include "kalender/_abos.html" with aktion="" %}</details>{% endif %}
 {% endblock %}

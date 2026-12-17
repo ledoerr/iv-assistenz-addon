@@ -17,7 +17,7 @@ import io
 import json
 import zipfile
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 
 #: Version des Formats; ändert sich, wenn Tabellen oder Spalten wegfallen oder ihre Bedeutung ändern
@@ -48,7 +48,7 @@ class ExportFile:
 def _json_value(value):
     if isinstance(value, Decimal):
         return str(value)
-    if isinstance(value, (date, datetime)):
+    if isinstance(value, (date, datetime, time)):  # time: Nachtwachen-Zeit (PLA-17)
         return value.isoformat()
     return value
 
