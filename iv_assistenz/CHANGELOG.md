@@ -2,6 +2,10 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.39.2 (18.12.2026)
+
+- SEC-04 (App-Version 0.39.2): `/data/rclone.conf` (Zugang und Sitzung von Proton) wird nach jedem Lauf gelöscht, auch nach einem Fehler, und gehört nicht mehr zum Home-Assistant-Backup des Add-ons. Die Zugangsdaten stehen weiterhin in den Add-on-Optionen (`/data/options.json`)
+
 ## 0.39.1 (18.12.2026)
 
 - SEC-04 (App-Version 0.39.1): Der Proton-2FA-Schlüssel wird für rclone bereinigt (Leerzeichen, Bindestriche, Kleinschreibung, otpauth://-Adresse); ein ungültiger Schlüssel, etwa der 6-stellige Code, bricht die Kopie mit einer verständlichen Meldung ab statt mit «Decoding of secret as base32 failed». rclone erhält den Zugang als benannten Eintrag in `/data/rclone.conf` (bei jedem Lauf neu geschrieben) statt über Umgebungsvariablen: So meldet es sich pro Sicherung nur einmal an. Bisher meldete sich jeder Aufruf neu an und schickte innerhalb von 30 Sekunden denselben 2FA-Code noch einmal, den Proton ablehnte (Code 8002). Das Protokoll zeigt die rclone-Version

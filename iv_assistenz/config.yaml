@@ -1,7 +1,7 @@
 # NFA-01: Home-Assistant-Add-on, von Home Assistant auf dem Raspberry Pi gebaut (Repository iv-assistenz-addon, ohne Image).
 # Version = pyproject.toml, tools/addon_bauen.sh setzt sie beim Zusammenstellen ein.
 name: IV-Assistenz
-version: "0.39.1"
+version: "0.39.2"
 slug: iv_assistenz
 description: Einsätze, Lohn- und IV-Abrechnung der Assistenz, Hilflosenentschädigung
 url: https://github.com/ledoerr/iv-assistenz
@@ -19,6 +19,7 @@ map:
   - share:rw  # Umzug: Sicherung aus /share/iv_assistenz/wiederherstellen/ übernehmen (run.sh)
 backup_exclude:
   - "*.zip.part"
+  - "rclone.conf*"  # SEC-04: Zugang und Sitzung von Proton (löscht backup.sh nach jedem Lauf ohnehin)
 options:
   base_url: ""
   home_network_hosts: []

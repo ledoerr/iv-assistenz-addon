@@ -25,7 +25,14 @@ write_status() {  # $1 = running | ok | error
     && mv "$STATUS.tmp" "$STATUS"
 }
 write_status running
-trap 'if [ $? -eq 0 ]; then stage=done; write_status ok; else write_status error; fi' EXIT
+export RCLONE_CONFIG=${RCLONE_CONFIG:-/data/rclone.conf}
+written_conf=$RCLONE_CONFIG  # Zugang und Sitzung von Proton: am Ende immer gelöscht, auch ohne Proton (Rest aus 0.39.1)
+finish() {
+  local rc=$?
+  if [ -n "$written_conf" ]; then rm -f "$written_conf" "$written_conf.tmp"; fi
+  if [ $rc -eq 0 ]; then stage=done; write_status ok; else write_status error; fi
+}
+trap finish EXIT
 
 if ! out=$(python3 manage.py sichern --behalten "$BACKUP_KEEP_DAYS"); then
   echo "$out" | sed 's/^/[sicherung] /'
@@ -45,12 +52,12 @@ if [ -n "$PROTON_OTP_SECRET" ] && [[ ! "$PROTON_OTP_SECRET" =~ ^[A-Z2-7]{16,}$ ]
   log "Den geheimen Schlüssel aus der Einrichtung der Zwei-Faktor-Anmeldung eintragen, nicht den 6-stelligen Code."
   exit 1
 fi
-# Benannter Zugang in einer eigenen Konfiguration, bei jedem Lauf neu geschrieben (keine alte Anmeldung):
+# Benannter Zugang in einer eigenen Konfiguration, bei jedem Lauf neu geschrieben und am Ende gelöscht (keine
+# alte Anmeldung, keine gültige Sitzung auf dem Pi oder im Home-Assistant-Backup):
 # rclone speichert nach der ersten Anmeldung die Sitzung dort (client_uid, client_access_token …), die weiteren
 # Aufrufe dieses Laufs verwenden sie. Zugangsdaten über Umgebungsvariablen würde rclone als «überschriebene»
 # Konfiguration nicht speichern; dann meldet sich jeder Aufruf neu an und schickt innerhalb von 30 Sekunden
 # denselben 2FA-Code noch einmal, den Proton ablehnt (422, Code 8002 bei /auth/v4/2fa).
-export RCLONE_CONFIG=${RCLONE_CONFIG:-/data/rclone.conf}
 unset RCLONE_PROTONDRIVE_USERNAME RCLONE_PROTONDRIVE_PASSWORD RCLONE_PROTONDRIVE_OTP_SECRET_KEY
 (
   umask 077
