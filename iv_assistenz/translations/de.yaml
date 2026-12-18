@@ -54,7 +54,8 @@ configuration:
     name: Proton 2FA-Schlüssel
     description: >-
       Nur bei Zwei-Faktor-Anmeldung: der geheime Schlüssel (Base32) aus der Einrichtung der
-      Authenticator-App, nicht ein sechsstelliger Code.
+      Authenticator-App, nicht ein sechsstelliger Code. Leerzeichen und Bindestriche werden ignoriert;
+      eine otpauth://-Adresse geht auch.
   proton_folder:
     name: Ordner in Proton Drive
   proton_keep_days:

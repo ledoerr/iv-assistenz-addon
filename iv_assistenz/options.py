@@ -5,11 +5,22 @@ Nur Standardbibliothek; getestet in tests/test_addon.py.
 """
 
 import json
+import re
 import shlex
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 PORT = 8000
+
+
+def normalize_otp_secret(value: str) -> str:
+    """SEC-04: 2FA-Schlüssel für rclone. rclone entfernt nur Leerzeichen am Rand; Proton und Passwortmanager zeigen
+    den Schlüssel oft in Vierergruppen oder als otpauth://-Adresse. Übrig bleibt Base32 in Grossbuchstaben ohne
+    Auffüllzeichen; ungültige Eingaben (etwa der 6-stellige Code) bleiben stehen und meldet backup.sh."""
+    value = (value or "").strip()
+    if value.lower().startswith("otpauth://"):
+        value = (parse_qs(urlsplit(value).query).get("secret") or [""])[0]
+    return re.sub(r"[\s-]", "", value).upper().rstrip("=")
 
 
 def build_environment(options: dict) -> dict[str, str]:
@@ -45,7 +56,7 @@ def build_environment(options: dict) -> dict[str, str]:
         "BACKUP_KEEP_DAYS": str(options.get("backup_keep_days") or 14),
         "PROTON_USERNAME": options.get("proton_username") or "",
         "PROTON_PASSWORD": options.get("proton_password") or "",
-        "PROTON_OTP_SECRET": options.get("proton_otp_secret") or "",
+        "PROTON_OTP_SECRET": normalize_otp_secret(options.get("proton_otp_secret") or ""),
         "PROTON_FOLDER": (options.get("proton_folder") or "IV-Assistenz").strip("/"),
         "PROTON_KEEP_DAYS": str(options.get("proton_keep_days") or 30),
     }

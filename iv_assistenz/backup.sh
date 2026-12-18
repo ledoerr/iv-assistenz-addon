@@ -40,16 +40,31 @@ if [ -z "$PROTON_USERNAME" ]; then
   exit 0
 fi
 stage=upload
-export RCLONE_CONFIG=/data/rclone.conf
-touch "$RCLONE_CONFIG" && chmod 600 "$RCLONE_CONFIG"
-export RCLONE_PROTONDRIVE_USERNAME="$PROTON_USERNAME"
-RCLONE_PROTONDRIVE_PASSWORD=$(rclone obscure "$PROTON_PASSWORD")
-export RCLONE_PROTONDRIVE_PASSWORD
-if [ -n "$PROTON_OTP_SECRET" ]; then
-  RCLONE_PROTONDRIVE_OTP_SECRET_KEY=$(rclone obscure "$PROTON_OTP_SECRET")
-  export RCLONE_PROTONDRIVE_OTP_SECRET_KEY
+if [ -n "$PROTON_OTP_SECRET" ] && [[ ! "$PROTON_OTP_SECRET" =~ ^[A-Z2-7]{16,}$ ]]; then
+  log "FEHLER: proton_otp_secret ist kein 2FA-Schlüssel (Base32: nur Buchstaben A–Z und Ziffern 2–7, mindestens 16 Zeichen)."
+  log "Den geheimen Schlüssel aus der Einrichtung der Zwei-Faktor-Anmeldung eintragen, nicht den 6-stelligen Code."
+  exit 1
 fi
-remote=":protondrive:$PROTON_FOLDER"
+# Benannter Zugang in einer eigenen Konfiguration, bei jedem Lauf neu geschrieben (keine alte Anmeldung):
+# rclone speichert nach der ersten Anmeldung die Sitzung dort (client_uid, client_access_token …), die weiteren
+# Aufrufe dieses Laufs verwenden sie. Zugangsdaten über Umgebungsvariablen würde rclone als «überschriebene»
+# Konfiguration nicht speichern; dann meldet sich jeder Aufruf neu an und schickt innerhalb von 30 Sekunden
+# denselben 2FA-Code noch einmal, den Proton ablehnt (422, Code 8002 bei /auth/v4/2fa).
+export RCLONE_CONFIG=${RCLONE_CONFIG:-/data/rclone.conf}
+unset RCLONE_PROTONDRIVE_USERNAME RCLONE_PROTONDRIVE_PASSWORD RCLONE_PROTONDRIVE_OTP_SECRET_KEY
+(
+  umask 077
+  {
+    echo "[proton]"
+    echo "type = protondrive"
+    echo "username = $PROTON_USERNAME"
+    echo "password = $(rclone obscure "$PROTON_PASSWORD")"
+    if [ -n "$PROTON_OTP_SECRET" ]; then echo "otp_secret_key = $(rclone obscure "$PROTON_OTP_SECRET")"; fi
+  } > "$RCLONE_CONFIG.tmp"
+  mv "$RCLONE_CONFIG.tmp" "$RCLONE_CONFIG"
+)
+log "$(rclone version 2>/dev/null | head -n1)"
+remote="proton:$PROTON_FOLDER"
 opts=(--retries 3 --low-level-retries 10 --stats-one-line -q)
 
 rclone copy "${opts[@]}" "$file" "$remote/taeglich"
