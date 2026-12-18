@@ -39,7 +39,8 @@ def _page(request, template, area, **context):
 def overview(request):
     view = TenantManager(request.context).show_system()
     return _page(request, "system/uebersicht.html", "uebersicht", mandanten=view.tenants, personen=view.assistants,
-                 relative=view.relatives, disability_insurance=view.di_rates, freigeschaltet=view.elevated_tenant_ids)
+                 relative=view.relatives, disability_insurance=view.di_rates, freigeschaltet=view.elevated_tenant_ids,
+                 backup=view.backup)
 
 
 @system_administrator_required
@@ -232,6 +233,19 @@ def set_password(request, user_id):
 
 
 # --- Archiv (DOS-06, nur lesen) -------------------------------------------------------------------
+
+@system_administrator_required
+@require_POST
+def request_backup(request):
+    """SEC-04: Sicherung von Hand; das Add-on führt sie innerhalb einer Minute aus."""
+    try:
+        TenantManager(request.context).request_backup()
+        messages.success(request, "Sicherung angefordert. Sie beginnt innerhalb einer Minute; "
+                                  "das Ergebnis erscheint hier (Seite neu laden).")
+    except RuleViolation as e:
+        messages.error(request, str(e))
+    return redirect(reverse("verwaltung:system") + "#sicherung")
+
 
 @system_administrator_required
 def archive(request):

@@ -292,6 +292,41 @@ def select_expired_backups(backups: Mapping[str, date], today: date, keep_days: 
                   if name != newest and (today - day).days >= keep_days)
 
 
+#: SEC-04: läuft eine Sicherung länger, gilt sie als unterbrochen (z. B. Neustart des Add-ons mitten im Lauf)
+BACKUP_RUNNING_HOURS_MAX = 6
+
+
+def calculate_next_backup(now: datetime, backup_time: str, last_slot: str) -> datetime | None:
+    """SEC-04: nächster Termin der täglichen Sicherung, nach derselben Regel wie der Zeitplan des Add-ons
+    (addon/iv_assistenz/tasks.sh): ein Lauf pro Termin «Tag Zeit»; ist die Zeit heute erreicht und der Termin
+    noch nicht gelaufen, startet er sofort (Ergebnis ≤ now). `now` in Ortszeit; None ohne gültige Zeit."""
+    try:
+        hour, minute = (int(part) for part in backup_time.split(":"))
+        today_slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    except ValueError:
+        return None
+    if now < today_slot or last_slot.strip() != f"{now:%Y-%m-%d} {backup_time}":
+        return today_slot
+    return today_slot + timedelta(days=1)
+
+
+def is_backup_interrupted(started: datetime | None, now: datetime) -> bool:
+    """SEC-04: «läuft» ohne Abschluss seit mehr als BACKUP_RUNNING_HOURS_MAX Stunden."""
+    return started is None or now - started > timedelta(hours=BACKUP_RUNNING_HOURS_MAX)
+
+
+def check_backup_request(backup_time: str, requested: bool, running: bool) -> str | None:
+    """SEC-04: Sicherung von Hand nur mit dem Zeitplan des Add-ons (er führt den Auftrag aus), und nicht, solange
+    eine angefordert ist oder läuft. Meldung oder None."""
+    if not backup_time:
+        return "Eine Sicherung von Hand gibt es nur im Home-Assistant-Add-on."
+    if running:
+        return "Es läuft bereits eine Sicherung."
+    if requested:
+        return "Die Sicherung ist schon angefordert und beginnt innerhalb einer Minute."
+    return None
+
+
 #: SEC-09: so lange nach einer Anfrage über den Login-QR verschickt der Code keine weitere E-Mail
 LOGIN_QR_RESEND_SECONDS = 120
 

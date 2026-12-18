@@ -53,6 +53,46 @@ class BackupReport:
         return not self.problems
 
 
+#: SEC-04: vom Zeitplan des Add-ons geschrieben (addon/iv_assistenz/tasks.sh bzw. backup.sh), im Datenverzeichnis
+SLOT_FILE = "backup-last-date"
+STATUS_FILE = "backup-status.json"
+#: SEC-04: Auftrag für eine Sicherung von Hand; die App legt ihn ab, der Zeitplan des Add-ons führt ihn aus
+REQUEST_FILE = "backup-request"
+
+
+@dataclass(frozen=True)
+class BackupRun:
+    """Letzter Lauf des Zeitplans laut backup-status.json. `state` running|ok|error; `stage` backup, upload,
+    cleanup oder done (Schritt beim Fehler); `offsite` off|ok (Kopie nach Proton Drive geprüft); `trigger`
+    schedule|manual (von Hand ausgelöst)."""
+    state: str
+    started: datetime | None
+    finished: datetime | None
+    stage: str
+    file: str
+    offsite: str
+    trigger: str = "schedule"
+
+
+@dataclass(frozen=True)
+class BackupState:
+    """SEC-04: Zeitplan und Stand der Sicherung zur Anzeige."""
+    backup_time: str  # HH:MM, leer = kein Zeitplan (lokal ohne Add-on)
+    last_slot: str  # Inhalt von backup-last-date: «JJJJ-MM-TT HH:MM» (bis 0.38 nur das Datum)
+    offsite_folder: str  # Ordner in Proton Drive, leer = keine Kopie ausser Haus
+    run: BackupRun | None
+    local_count: int
+    local_newest: datetime | None
+    requested_at: datetime | None = None  # Sicherung von Hand angefordert, vom Zeitplan noch nicht übernommen
+
+
+def _parse_time(value) -> datetime | None:
+    try:
+        return datetime.fromisoformat(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -225,6 +265,46 @@ class BackupAccess:
             except ValueError:
                 continue  # fremde Datei: nicht anfassen
         return backups
+
+    # --- Zeitplan ----------------------------------------------------------------------------------
+
+    def read_backup_state(self) -> BackupState:
+        """SEC-04: Zeitplan (Einstellungen des Add-ons), letzter Lauf und Sicherungen im Datenverzeichnis.
+        Fehlende oder unlesbare Dateien gelten als «noch kein Lauf»."""
+        data_dir = Path(settings.DATA_DIR)
+        try:
+            last_slot = (data_dir / SLOT_FILE).read_text(encoding="utf-8").strip()
+        except OSError:
+            last_slot = ""
+        run = None
+        try:
+            raw = json.loads((data_dir / STATUS_FILE).read_text(encoding="utf-8"))
+            run = BackupRun(str(raw.get("state", "")), _parse_time(raw.get("started")),
+                            _parse_time(raw.get("finished")), str(raw.get("stage", "")), str(raw.get("file", "")),
+                            str(raw.get("proton", "")), str(raw.get("trigger") or "schedule"))
+        except (OSError, ValueError, AttributeError):
+            pass
+        stamps = []
+        for name in self.list_backups():
+            try:
+                stamps.append(datetime.strptime(name[len(PREFIX):-len(".zip")], STAMP_FORMAT))
+            except ValueError:
+                continue
+        try:
+            requested_at = _parse_time((data_dir / REQUEST_FILE).read_text(encoding="utf-8").strip())
+            requested_at = requested_at or datetime.fromtimestamp((data_dir / REQUEST_FILE).stat().st_mtime)
+        except OSError:
+            requested_at = None
+        return BackupState(getattr(settings, "BACKUP_TIME", ""), last_slot,
+                           getattr(settings, "BACKUP_OFFSITE_FOLDER", ""), run, len(stamps), max(stamps, default=None),
+                           requested_at)
+
+    def request_backup(self, now: datetime) -> None:
+        """SEC-04: Auftrag für eine Sicherung von Hand ablegen (Inhalt: Zeitpunkt der Anforderung)."""
+        target = Path(settings.DATA_DIR) / REQUEST_FILE
+        temporary = target.with_name(REQUEST_FILE + ".tmp")
+        temporary.write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
+        temporary.replace(target)
 
     def delete_backups(self, names: list[str]) -> None:
         for name in names:

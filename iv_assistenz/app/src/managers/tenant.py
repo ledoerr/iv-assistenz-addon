@@ -1,18 +1,20 @@
 """NFA-07 TenantManager: Stammdaten eines Mandanten pflegen (MAN-16), Personen anstellen und zuordnen (MAN-08),
-Mandanten anlegen (MAN-15), Pendenzen fürs Cockpit (MAN-12) und Datenexport (AUS-05).
+Mandanten anlegen (MAN-15), Pendenzen fürs Cockpit (MAN-12), Datenexport (AUS-05) und Stand der Sicherung
+im Systembereich (SEC-04).
 
 Gilt für den Mandanten des Kontexts; nur dessen Verwaltung bzw. der Systemadministrator. Die Rechte- und
 Sperrregeln kommen aus der RulesEngine, die Pendenzen aus der PendingTasksEngine.
 """
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
 from django.db import transaction
 
 from engines import pending_tasks, planning, rules
 from engines.pending_tasks import PendingTask
 from resource_access import account
+from resource_access.backup import BackupAccess, BackupRun
 from resource_access.export import ExportAccess
 from resource_access.helplessness_allowance import HelplessnessAllowanceAccess
 from resource_access.master_data import (DELETABLE_KINDS, KIND_ASSISTANT, AssignmentRecord, AssistantEntry,
@@ -138,6 +140,28 @@ class SystemTenant:
     urgent_tasks: int = 0
 
 
+#: SEC-04: Schritt, in dem eine Sicherung scheiterte (Werte aus backup-status.json)
+BACKUP_STAGE_LABELS = {"backup": "Sicherung und Wiederherstellungstest", "upload": "Kopie nach Proton Drive",
+                       "cleanup": "Aufräumen in Proton Drive"}
+
+
+@dataclass(frozen=True)
+class BackupView:
+    """SEC-04: Zeitplan und letzter Lauf der Sicherung (System › Übersicht)."""
+
+    backup_time: str  # leer = kein Zeitplan (App läuft nicht als Add-on)
+    next_run: datetime | None
+    due_now: bool  # Termin erreicht, startet innerhalb einer Minute
+    run: BackupRun | None
+    interrupted: bool  # «läuft» ohne Abschluss seit Stunden
+    failed_stage: str  # Beschriftung des Schritts beim Fehler
+    offsite_folder: str
+    local_count: int
+    local_newest: datetime | None
+    requested_at: datetime | None = None  # von Hand angefordert, noch nicht begonnen
+    can_request: bool = False  # Knopf «Jetzt sichern»
+
+
 @dataclass(frozen=True)
 class SystemView:
     tenants: tuple[SystemTenant, ...]
@@ -145,6 +169,7 @@ class SystemView:
     di_rates: DisabilityInsuranceRates | None
     relatives: tuple[RelativeEntry, ...] = ()
     elevated_tenant_ids: frozenset[int] = frozenset()
+    backup: BackupView | None = None
 
 
 def _format_month_label(year: int, month: int) -> str:
@@ -218,7 +243,37 @@ class TenantManager:
                          if m.active and m.id in elevations else 0)
             for m in self._master.list_all_tenants())
         return SystemView(tenants, tuple(self._master.list_assistants()), self._master.get_di_rates(clock.today()),
-                          tuple(self._master.list_relatives()), self.context.elevated_tenant_ids)
+                          tuple(self._master.list_relatives()), self.context.elevated_tenant_ids,
+                          self.show_backup_status())
+
+    def show_backup_status(self) -> BackupView:
+        """SEC-04: wann die letzte Sicherung lief, mit welchem Ergebnis, und wann die nächste läuft
+        (nur Systemadministrator)."""
+        state = BackupAccess(self.context).read_backup_state()
+        now = clock.local_now()
+        next_run = rules.calculate_next_backup(now, state.backup_time, state.last_slot) if state.backup_time else None
+        run = state.run
+        running = run is not None and run.state == "running"
+        interrupted = running and rules.is_backup_interrupted(run.started, now)
+        return BackupView(
+            state.backup_time, next_run, next_run is not None and next_run <= now, run, interrupted,
+            BACKUP_STAGE_LABELS.get(run.stage, run.stage) if run and run.state == "error" else "",
+            state.offsite_folder, state.local_count, state.local_newest, state.requested_at,
+            rules.check_backup_request(state.backup_time, state.requested_at is not None,
+                                       running and not interrupted) is None)
+
+    def request_backup(self) -> None:
+        """SEC-04: Sicherung von Hand auslösen (nur Systemadministrator). Der Zeitplan des Add-ons übernimmt den
+        Auftrag innerhalb einer Minute; Ergebnis wie bei der täglichen Sicherung in System › Übersicht."""
+        access = BackupAccess(self.context)
+        state = access.read_backup_state()
+        now = clock.local_now()
+        running = (state.run is not None and state.run.state == "running"
+                   and not rules.is_backup_interrupted(state.run.started, now))
+        problem = rules.check_backup_request(state.backup_time, state.requested_at is not None, running)
+        if problem:
+            raise RuleViolation(problem)
+        access.request_backup(now)
 
     def get_tenant_name(self, tenant_id: int) -> TenantName:
         """SEC-07: Mandant im Systembereich (nur Name und Status, ohne Freischaltung)."""

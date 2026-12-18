@@ -24,6 +24,10 @@ DEBUG = os.environ.get("IV_DEBUG", "0") == "1"
 ALLOWED_HOSTS = [h for h in os.environ.get("IV_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("IV_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 BASIS_URL = os.environ.get("IV_BASIS_URL", "http://localhost:8000")
+#: SEC-04: Zeit der täglichen Sicherung im Add-on (HH:MM, setzt options.py); leer = kein Zeitplan (lokal)
+BACKUP_TIME = os.environ.get("BACKUP_TIME", "")
+#: SEC-04: Kopie nach Proton Drive eingerichtet und Ordner dort (nur zur Anzeige)
+BACKUP_OFFSITE_FOLDER = os.environ.get("PROTON_FOLDER", "") if os.environ.get("PROTON_USERNAME") else ""
 
 INSTALLED_APPS = [
     "django.contrib.auth",

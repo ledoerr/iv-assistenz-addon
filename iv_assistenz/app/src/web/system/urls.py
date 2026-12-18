@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("system/", views.overview, name="system"),
+    path("system/sicherung/", views.request_backup, name="sicherung_ausloesen"),  # SEC-04
     path("system/mandant/neu/", views.new_tenant, name="mandant_neu"),
     path("system/mandant/<int:insured_person_id>/verwaltung/", views.first_administration, name="erste_verwaltung"),
     path("system/mandant/<int:insured_person_id>/freischalten/", views.elevate, name="freischalten"),

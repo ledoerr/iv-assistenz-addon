@@ -3,6 +3,31 @@
 <p class="aktionen"><a class="knopf" href="{% url 'verwaltung:mandant_neu' %}">Mandant anlegen</a></p>
 {% if disability_insurance %}<p class="klein">IV-Ansätze gültig ab {{ disability_insurance.valid_from|date:"d.m.Y" }}: Stunde {{ disability_insurance.hour_standard|chf }} / {{ disability_insurance.hour_special|chf }}, Nacht {{ disability_insurance.night|chf }}</p>{% else %}<p class="fehler">Keine gültigen IV-Ansätze.</p>{% endif %}
 
+{% with b=backup %}{% if b %}
+<h2 id="sicherung">Sicherung</h2>
+<div class="karte">
+<p><strong>Letzte:</strong>
+{% if not b.run %}{% if b.local_newest %}{{ b.local_newest|date:"D d.m.Y, H:i" }} <span class="klein">(ohne Angaben zum Ergebnis, vor 0.39.0)</span>{% else %}noch keine{% endif %}
+{% elif b.run.state == "running" and not b.interrupted %}läuft seit {{ b.run.started|date:"H:i" }}
+{% elif b.run.state == "running" %}<span class="fehler">unterbrochen</span> (begonnen {{ b.run.started|date:"D d.m.Y, H:i" }}, kein Abschluss gemeldet; vermutlich Neustart des Add-ons)
+{% elif b.run.state == "ok" %}{{ b.run.started|date:"D d.m.Y, H:i" }}–{{ b.run.finished|date:"H:i" }}{% if b.run.trigger == "manual" %} (von Hand){% endif %}, erfolgreich{% if b.run.offsite == "ok" %}, Kopie in Proton Drive geprüft{% else %}, nur lokal (keine Proton-Zugangsdaten){% endif %}
+{% else %}<span class="fehler">{{ b.run.started|date:"D d.m.Y, H:i" }}{% if b.run.trigger == "manual" %} (von Hand){% endif %} fehlgeschlagen</span> beim Schritt «{{ b.failed_stage }}»{% if b.run.offsite == "ok" %} (die tägliche Kopie in Proton Drive ist geprüft){% endif %}. Details im Protokoll des Add-ons (Zeilen mit [sicherung]).
+{% endif %}</p>
+<p><strong>Nächste:</strong>
+{% if not b.backup_time %}keine automatische Sicherung <span class="klein">(nur im Home-Assistant-Add-on, Option backup_time)</span>
+{% elif not b.next_run %}<span class="fehler">Zeit «{{ b.backup_time }}» ungültig</span>
+{% elif b.due_now %}jetzt fällig, beginnt innerhalb einer Minute
+{% else %}{{ b.next_run|date:"D d.m.Y, H:i" }}{% endif %}
+{% if b.backup_time %}<span class="klein">(täglich um {{ b.backup_time }}{% if b.offsite_folder %}, Kopie nach Proton Drive in «{{ b.offsite_folder }}»{% endif %})</span>{% endif %}</p>
+{% if b.requested_at %}<p><strong>Von Hand angefordert</strong> um {{ b.requested_at|date:"H:i" }}, beginnt innerhalb einer Minute.
+<a href="{% url 'verwaltung:system' %}#sicherung">Neu laden</a></p>
+{% elif b.can_request %}<form method="post" action="{% url 'verwaltung:sicherung_ausloesen' %}">{% csrf_token %}
+<p><button class="hell">Jetzt sichern</button> <span class="klein">mit Wiederherstellungstest{% if b.offsite_folder %} und Kopie nach Proton Drive{% endif %}; der tägliche Termin bleibt</span></p></form>{% endif %}
+<p class="klein">Im Datenverzeichnis: {{ b.local_count }} Sicherung{{ b.local_count|pluralize:"en" }}{% if b.local_newest %}, neueste vom {{ b.local_newest|date:"d.m.Y, H:i" }}{% endif %}.
+Eine geänderte Zeit gilt nach dem Neustart des Add-ons und läuft noch am selben Tag.</p>
+</div>
+{% endif %}{% endwith %}
+
 <h2>Mandanten</h2>
 <p class="klein">Daten eines Mandanten sehen und ändern Sie nur während einer Freischaltung (SEC-07).</p>
 <div style="overflow-x:auto"><table>

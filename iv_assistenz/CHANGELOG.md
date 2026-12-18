@@ -2,6 +2,14 @@
 
 Aus dem Änderungsprotokoll von `docs/anforderungen.md` (neueste zuerst).
 
+## 0.39 (18.12.2026)
+
+- SEC-04 ergänzt und umgesetzt (App-Version 0.39.0, Wunsch 18.12.2026): letzte und nächste Sicherung in System › Übersicht (Statusdatei `backup-status.json` des Add-ons); `backup-last-date` enthält Tag und `backup_time`, eine geänderte Zeit löst nach dem Neustart noch am selben Tag eine Sicherung aus; Knopf «Jetzt sichern» für den Systemadministrator (Auftrag `backup-request`, ausgeführt vom Zeitplan des Add-ons). Nach dem Update läuft am ersten Tag einmal zusätzlich eine Sicherung, sobald die Zeit erreicht ist (bisheriges Format nur mit Datum)
+
+## 0.38.1 (17.12.2026)
+
+- ERF-09 von «umgesetzt» auf «teilweise» korrigiert: Die Warnung bei Überschreitung des IV-Kontingents fehlt, weil das bewilligte Kontingent noch nicht erfasst wird (STA-08, offen). Nur Dokumentation, keine Änderung an der App
+
 ## 0.38 (17.12.2026)
 
 - IVR-02 umgesetzt (App-Version 0.38.0, Entscheide 17.12.2026): nicht fakturierte Nächte im Kalender der Seite «IV-Rechnung», vorausgefüllt aus Aufenthalten und Nachtwachen, gesperrt mit dem Einreichen und wieder zu öffnen. IVR-03 zurückgestellt, mit Abklärung: geteilte Assistenzperson ist mandantenübergreifend
